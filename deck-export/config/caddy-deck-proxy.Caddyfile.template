@@ -1,0 +1,18 @@
+# Sanitized Caddy reverse-proxy snippet mounting Command Deck under /deck
+# while keeping native Open WebUI untouched at /.
+
+solomon.example.invalid {
+    tls /etc/caddy/certs/solomon.crt /etc/caddy/certs/solomon.key
+
+    handle_path /deck/* {
+        reverse_proxy 192.0.2.10:8772
+    }
+
+    handle /deck {
+        redir /deck/ 308
+    }
+
+    handle {
+        reverse_proxy 192.0.2.10:3000
+    }
+}

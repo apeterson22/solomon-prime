@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="en" data-theme="command">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Solomon Prime · Command Deck</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="shell" id="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Unified Navigation Directory">
+      <div class="brand">
+        <div class="brand-mark">SP</div>
+        <div>
+          <div class="brand-title">Solomon Prime</div>
+          <div class="brand-sub">COMMAND DECK · PHASE 10A</div>
+        </div>
+      </div>
+
+      <input
+        id="nav-search"
+        class="nav-search"
+        type="search"
+        placeholder="Search 16 pages, routes (Ctrl+K)"
+        aria-label="Search navigation directory"
+      />
+
+      <div id="nav-directory"></div>
+
+      <div style="margin-top:auto; padding-top:10px; border-top:1px solid var(--border); font-size:11px; color:var(--text-muted);">
+        Private LAN HTTPS · Zero Cloud Audio<br />
+        Native Open WebUI preserved at <span class="mono">/</span>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menu-toggle" aria-label="Toggle navigation">☰ Menu</button>
+          <span class="pill ok" id="pill-watchdog"><span class="dot"></span> Watchdog: checking</span>
+          <span class="pill" id="pill-camera"><span class="dot"></span> Camera: checking</span>
+          <span class="pill warn" id="pill-gtx970"><span class="dot"></span> Workstation GPU: verifying</span>
+        </div>
+        <div class="topbar-right">
+          <div class="theme-switcher" role="group" aria-label="Theme selector">
+            <button data-set-theme="command" class="active">Command</button>
+            <button data-set-theme="dark">Dark</button>
+            <button data-set-theme="light">Light</button>
+          </div>
+          <button class="btn sm" id="btn-monitor2" title="Open synchronized secondary display window">Detach Monitor 2 ↗</button>
+          <a class="btn primary sm" id="link-native-owui" href="https://solomon.example.invalid/" target="_blank" rel="noopener">Open Native Open WebUI ↗</a>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- 1. COMMAND CENTER -->
+        <section class="view active" id="view-overview">
+          <div class="section-header">
+            <div>
+              <h1>Command Center</h1>
+              <p class="section-sub">Live multi-host fleet telemetry, GTX 970 workstation reservation, ControllerNode single-authority broker, and configurable panels.</p>
+            </div>
+            <div class="chips">
+              <button class="btn sm" id="btn-refresh">↻ Refresh Live Telemetry</button>
+              <button class="btn sm" id="btn-reset-panels">Reset Panel Layout</button>
+            </div>
+          </div>
+          <div class="chips" id="panel-visibility-bar" aria-label="Toggle dashboard panels"></div>
+          <div class="panel-grid" id="overview-panel-grid"></div>
+        </section>
+
+        <!-- 2. CONVERSATIONS -->
+        <section class="view" id="view-conversations">
+          <div class="section-header">
+            <div>
+              <h1>Conversations</h1>
+              <p class="section-sub">Filter canonical threads by Project Space, agent, model, folder, or tag — zero duplicate threads.</p>
+            </div>
+            <a class="btn primary sm" href="https://solomon.example.invalid/" target="_blank" rel="noopener">+ New Chat in Open WebUI ↗</a>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">Organized Conversations</div>
+              <input id="chat-filter-q" class="nav-search" style="max-width:260px;" placeholder="Filter chats, folders, tags..." />
+            </div>
+            <p class="section-sub">Owner-indexed conversations only (no seeded sample chats). Live worker sessions are shown separately under Agent Operations &amp; Worker Sessions.</p>
+            <div class="chips" id="agent-filter-chips"></div>
+            <div class="chips" id="model-filter-chips"></div>
+            <table class="table">
+              <thead><tr><th>Conversation</th><th>Project Space</th><th>Agent / Model</th><th>Folder &amp; Tags</th><th>Action</th></tr></thead>
+              <tbody id="conversation-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 3. SPACES -->
+        <section class="view" id="view-spaces">
+          <div class="section-header">
+            <div>
+              <h1>Project Spaces</h1>
+              <p class="section-sub">Persistent owner-scoped Spaces mapped alongside native Open WebUI Folders.</p>
+            </div>
+            <span class="nav-badge" id="project-count">0 spaces</span>
+          </div>
+          <div class="card">
+            <form id="new-project-form" style="display:flex; gap:8px; max-width:520px;">
+              <input id="new-project-name" class="nav-search" placeholder="New Project Space name..." required />
+              <button class="btn primary sm" type="submit">Create Space</button>
+            </form>
+            <div id="project-list" class="kpi-row"></div>
+          </div>
+        </section>
+
+        <!-- 4. MODELS -->
+        <section class="view" id="view-models">
+          <div class="section-header">
+            <div>
+              <h1>Model Profiles &amp; Routing</h1>
+              <p class="section-sub">12 SolomonPrime Open WebUI profiles backed by verified local split-Vulkan Qwen3.5-27B (zero paid cloud fallback).</p>
+            </div>
+            <a class="btn sm" href="https://solomon.example.invalid/workspace/models" target="_blank" rel="noopener">Open WebUI Models ↗</a>
+          </div>
+          <div class="card">
+            <table class="table">
+              <thead><tr><th>Profile</th><th>Base Model</th><th>Context / Temp</th><th>Skills</th><th>Status</th></tr></thead>
+              <tbody id="models-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 5. AGENT OPERATIONS (PHASE 14A RECONCILED WORKFORCE & PROVIDERS) -->
+        <section class="view" id="view-agents">
+          <div class="section-header">
+            <div>
+              <h1>Agent Operations · Live Worker Sessions, Governance &amp; Providers</h1>
+              <p class="section-sub">Truthful authorized worker sessions, independent validation results, owner approvals, native registry &amp; free-only OpenRouter catalog on one single ControllerNode dispatcher.</p>
+            </div>
+            <div class="chips">
+              <button class="btn sm" id="btn-workforce-refresh">↻ Refresh Workforce</button>
+              <button class="btn sm" id="btn-provider-refresh">↻ Refresh Free Catalog</button>
+              <button class="btn primary sm" id="btn-provider-test">⚡ Synthetic Free Test</button>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="workforce-kpis"></div>
+
+          <div class="card" style="margin-bottom:14px;">
+            <div class="card-head">
+              <div class="card-title">Authorized Live Worker Sessions (Adapter-Gated Controls)</div>
+              <button class="btn sm" id="btn-sessions-refresh">↻ Refresh Sessions</button>
+            </div>
+            <p class="section-sub">Displays only verified broker/session records for the signed-in owner. Missing telemetry is explicitly marked unknown; unsupported adapter controls are disabled.</p>
+            <div id="worker-sessions-grid" class="panel-grid" style="margin-top:8px;"></div>
+            <div id="worker-session-action-msg" class="mono" style="color:var(--text-muted); margin-top:8px;"></div>
+          </div>
+
+          <div class="card" style="margin-bottom:14px;">
+            <div class="card-head">
+              <div class="card-title">Independent Validation &amp; Owner Approval Governance</div>
+              <button class="btn sm" id="btn-governance-refresh">↻ Refresh Governance</button>
+            </div>
+            <div class="panel-grid" style="margin-top:8px;">
+              <div class="span-6">
+                <div class="kpi-label" style="margin-bottom:6px;">Recent Independent Validations</div>
+                <table class="table">
+                  <thead><tr><th>ID / Scope</th><th>Issue / Rev</th><th>Reviewer</th><th>Decision</th></tr></thead>
+                  <tbody id="governance-validations-tbody"></tbody>
+                </table>
+              </div>
+              <div class="span-6">
+                <div class="kpi-label" style="margin-bottom:6px;">Pending &amp; Recent Owner Approvals</div>
+                <table class="table">
+                  <thead><tr><th>Approval ID</th><th>Target / Cost</th><th>State</th><th>Owner Action</th></tr></thead>
+                  <tbody id="governance-approvals-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div id="governance-action-msg" class="mono" style="color:var(--text-muted); margin-top:8px;"></div>
+          </div>
+
+          <div class="card" style="margin-bottom:14px;">
+            <div class="card-head">
+              <div class="card-title">Unified Workforce Directory</div>
+              <input id="workforce-search" class="nav-search" style="max-width:280px;" placeholder="Search agents, roles, models, nodes..." />
+            </div>
+            <div class="chips" id="workforce-category-chips">
+              <button class="btn sm primary" data-wf-cat="all">All</button>
+              <button class="btn sm" data-wf-cat="native_local">Native Local Agents</button>
+              <button class="btn sm" data-wf-cat="external_adapter">External Engineering Agents</button>
+              <button class="btn sm" data-wf-cat="cloud_provider">Cloud Inference Providers</button>
+              <button class="btn sm" data-wf-cat="disabled_unavailable">Disabled &amp; Unavailable</button>
+            </div>
+            <div id="workforce-cards-grid" class="panel-grid" style="margin-top:10px;"></div>
+          </div>
+
+          <div class="panel-grid">
+            <div class="card span-6">
+              <div class="card-head"><div class="card-title">Dispatch Local Low-Risk Native Task</div><span class="nav-badge">CLOUD DISABLED</span></div>
+              <form id="local-agent-exec-form" style="display:flex; flex-direction:column; gap:10px;">
+                <label class="kpi-label">Task Kind
+                  <select id="local-exec-task" class="nav-search">
+                    <option value="health_check">health_check (Solomon Ops · Read-Only Live Telemetry)</option>
+                    <option value="test_selection">test_selection (Solomon Tester · Target Selection)</option>
+                    <option value="document_retrieval">document_retrieval (Solomon Memory · ACL Local Search)</option>
+                    <option value="scoped_planning">scoped_planning (Solomon Architect · Reversible Plan)</option>
+                  </select>
+                </label>
+                <label class="kpi-label">Input (changed file path / query / goal)
+                  <input id="local-exec-input" class="nav-search" value="candidate/solomonprime/agent_registry.py" placeholder="File path, query, or planning goal..." />
+                </label>
+                <button class="btn primary sm" type="submit">Run Locally &amp; Independently Verify</button>
+              </form>
+              <div id="local-exec-result" class="mono" style="color:var(--text-muted); margin-top:8px; white-space:pre-wrap;"></div>
+            </div>
+
+            <div class="card span-6">
+              <div class="card-head"><div class="card-title">Recent Verified Local Native Runs</div><span class="nav-badge">INDEPENDENT VERIFIER</span></div>
+              <table class="table">
+                <thead><tr><th>Run ID</th><th>Agent / Task</th><th>Model</th><th>Verified / Cost</th></tr></thead>
+                <tbody id="native-runs-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="card span-12">
+              <div class="card-head">
+                <div class="card-title">Server-Side Providers &amp; OpenRouter Free-Only Catalog (Local Always Default)</div>
+                <div class="chips">
+                  <select id="provider-modality-filter" class="nav-search" style="max-width:160px;">
+                    <option value="">All Modalities</option>
+                    <option value="text">text</option>
+                    <option value="image">image</option>
+                    <option value="audio">audio</option>
+                  </select>
+                </div>
+              </div>
+              <div id="provider-status-msg" class="mono" style="color:var(--text-muted); margin-bottom:8px;"></div>
+              <div id="provider-summary-kpis" class="kpi-row"></div>
+              <table class="table">
+                <thead><tr><th>Remote Free Model ID</th><th>Context</th><th>Modalities</th><th>Capabilities</th><th>Pricing</th></tr></thead>
+                <tbody id="provider-catalog-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="card span-4">
+              <div class="card-head"><div class="card-title">Propose External Broker Task</div><span class="nav-badge">NO AUTO-EXEC</span></div>
+              <form id="draft-agent-form" style="display:flex; flex-direction:column; gap:10px;">
+                <label class="kpi-label">External Adapter
+                  <select id="draft-agent" class="nav-search"><option value="codex">codex</option><option value="agy">agy</option></select>
+                </label>
+                <label class="kpi-label">Scoped Task
+                  <select id="draft-task" class="nav-search">
+                    <option value="health_review">health_review</option>
+                    <option value="voice_latency">voice_latency</option>
+                    <option value="streaming_regression">streaming_regression</option>
+                    <option value="retrieval_quality">retrieval_quality</option>
+                  </select>
+                </label>
+                <button class="btn primary sm" type="submit">Record Broker Proposal</button>
+              </form>
+              <div id="draft-agent-result" class="mono" style="color:var(--text-muted);"></div>
+            </div>
+            <div class="card span-8">
+              <div class="card-head"><div class="card-title">Recent ControllerNode Broker Jobs &amp; Pending Proposals</div></div>
+              <table class="table">
+                <thead><tr><th>Job / Proposal ID</th><th>Agent</th><th>Task</th><th>State</th><th>Verified</th></tr></thead>
+                <tbody id="agents-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. KNOWLEDGE GRAPH -->
+        <section class="view" id="view-knowledge">
+          <div class="section-header">
+            <div>
+              <h1>Interactive Knowledge Graph</h1>
+              <p class="section-sub">Zoomable/filterable authorized StorageNode knowledge nodes &amp; private Project Spaces · Per-user ACL enforced.</p>
+            </div>
+            <div class="chips">
+              <button class="btn sm" id="kg-neighbors-btn">Neighbors Only: Off</button>
+              <a class="btn sm" href="https://solomon.example.invalid/workspace/knowledge" target="_blank" rel="noopener">Open WebUI Knowledge ↗</a>
+            </div>
+          </div>
+          <div class="panel-grid">
+            <div class="card span-8">
+              <div class="card-head">
+                <div class="card-title">Authorized Knowledge Topology</div>
+                <input id="kg-filter" class="nav-search" style="max-width:220px;" placeholder="Filter nodes..." />
+              </div>
+              <svg id="knowledge-svg" class="svg-stage" viewBox="0 0 820 380" role="img" aria-label="Knowledge graph visualization"></svg>
+            </div>
+            <div class="card span-4">
+              <div class="card-head"><div class="card-title">Selected Node Inspector</div><span class="nav-badge">ACL-SCOPED</span></div>
+              <div id="kg-inspector" class="kpi mono" style="min-height:160px; white-space:pre-wrap;">Click any node in the graph to inspect provenance, scope, and access boundary.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. VECTOR SEARCH -->
+        <section class="view" id="view-search">
+          <div class="section-header">
+            <div>
+              <h1>ACL-Scoped Vector &amp; Hybrid Search</h1>
+              <p class="section-sub">Search authorized Spaces, conversations, and StorageNode knowledge metadata with strict principal isolation.</p>
+            </div>
+          </div>
+          <div class="card">
+            <form id="vector-search-form" style="display:flex; gap:8px;">
+              <input id="vector-search-q" class="nav-search" placeholder="Search authorized knowledge, spaces, or conversations..." />
+              <button class="btn primary sm" type="submit">Search</button>
+            </form>
+            <div id="vector-search-results" class="kpi-row"></div>
+          </div>
+        </section>
+
+        <!-- 8. GPU TELEMETRY -->
+        <section class="view" id="view-gpu">
+          <div class="section-header">
+            <div>
+              <h1>GPU Telemetry &amp; Workstation Reservation</h1>
+              <p class="section-sub">Live ControllerNode split-Vulkan inference GPUs + WorkstationNode GTX 970 reserved strictly for workstation visualization.</p>
+            </div>
+          </div>
+          <div class="card" id="gpu-detail-body"></div>
+        </section>
+
+        <!-- 9. TED & USAGE -->
+        <section class="view" id="view-ted">
+          <div class="section-header">
+            <div>
+              <h1>TED (Tokens · Energy · Dollars) &amp; Cost Policy</h1>
+              <p class="section-sub">Local-first accounting · Paid cloud fallback disabled · Measured ControllerNode inference throughput.</p>
+            </div>
+          </div>
+          <div class="card" id="ted-detail-body"></div>
+        </section>
+
+        <!-- 10. CONFIGURATION OPTIMIZATION -->
+        <section class="view" id="view-config">
+          <div class="section-header">
+            <div>
+              <h1>Configuration Optimization Engine</h1>
+              <p class="section-sub">Versioned champion/challenger profiles, 20-trial paired recommendation gate, and operator-approved rollback.</p>
+            </div>
+            <span class="pill ok"><span class="dot"></span> AUTO-DEPLOY DISABLED</span>
+          </div>
+          <div class="card" id="config-opt-body"></div>
+        </section>
+
+        <!-- 11. VOICE -->
+        <section class="view" id="view-voice">
+          <div class="section-header">
+            <div>
+              <h1>Voice Control Deck</h1>
+              <p class="section-sub">100% local Faster-Whisper STT + Piper neural TTS · Zero external audio · Push-to-talk, hands-free &amp; text fallback.</p>
+            </div>
+            <span class="pill ok"><span class="dot"></span> ZERO CLOUD AUDIO · NO RECORDING</span>
+          </div>
+          <div class="panel-grid">
+            <div class="card span-6">
+              <div class="card-head"><div class="card-title">Conversational Controls</div><span class="nav-badge" id="voice-mode-badge">PUSH-TO-TALK</span></div>
+              <div class="chips">
+                <button class="btn primary" id="btn-ptt">🎙 Hold / Push-to-Talk</button>
+                <button class="btn" id="btn-handsfree">🎧 Toggle Hands-Free</button>
+                <button class="btn" id="btn-mute">🔇 Mute Mic</button>
+                <button class="btn" id="btn-interrupt">⏹ Stop / Interrupt Playback</button>
+              </div>
+              <div>
+                <div class="kpi-label" style="margin-bottom:6px;">Local Piper Voice Preset</div>
+                <div class="chips" id="voice-preset-chips"></div>
+              </div>
+            </div>
+            <div class="card span-6">
+              <div class="card-head"><div class="card-title">Spoken Status Report &amp; Text Fallback</div><button class="btn sm" id="btn-speak-status">🔊 Refresh Summary</button></div>
+              <div id="spoken-status-box" class="kpi mono" style="min-height:92px; white-space:pre-wrap;"></div>
+              <div style="display:flex; gap:8px;">
+                <input id="voice-text-fallback" class="nav-search" placeholder="Text fallback: open chat in Open WebUI..." />
+                <a class="btn primary sm" href="https://solomon.example.invalid/" target="_blank" rel="noopener">Open Chat ↗</a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 12. VISION READINESS -->
+        <section class="view" id="view-vision">
+          <div class="section-header">
+            <div>
+              <h1>Vision Readiness &amp; Authorized Local Camera</h1>
+              <p class="section-sub">Local VLM VRAM evaluation (preserving Qwen3.5-27B) + explicit local browser camera preview with auto-stop.</p>
+            </div>
+            <span class="pill warn" id="cam-indicator-pill"><span class="dot"></span> NO CAMERA ATTACHED</span>
+          </div>
+          <div class="panel-grid">
+            <div class="card span-6">
+              <div class="card-head"><div class="card-title">Local Browser Camera Preview (No Upload / No Recording)</div></div>
+              <video id="local-cam-video" muted autoplay playsinline style="width:100%; max-height:260px; background:#03080d; border-radius:10px; border:1px solid var(--border);"></video>
+              <div class="chips">
+                <button class="btn primary sm" id="btn-cam-start">Start Local Preview</button>
+                <button class="btn sm" id="btn-cam-stop">Stop Capture</button>
+              </div>
+              <div id="camera-status-body" class="mono" style="color:var(--text-muted);">Camera off. Switching pages or hiding the tab ends capture immediately.</div>
+            </div>
+            <div class="card span-6">
+              <div class="card-head"><div class="card-title">Installed Local VLM &amp; VRAM Feasibility</div></div>
+              <div id="vision-vlm-body"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 13. GOD'S EYE -->
+        <section class="view" id="view-spatial">
+          <div class="section-header">
+            <div>
+              <h1>God's Eye Spatial &amp; Fleet Visualization</h1>
+              <p class="section-sub">Rotatable 3D home wireframe (illustrative layers) + live multi-host mesh + honest physical sensor banners.</p>
+            </div>
+            <span class="pill warn"><span class="dot"></span> NO PHYSICAL MMWAVE / CAMERA ATTACHED</span>
+          </div>
+          <div class="panel-grid">
+            <div class="card span-8">
+              <div class="card-head">
+                <div class="card-title">Rotatable 3D Floorplan (Sample Plan · Drag to Rotate)</div>
+                <div class="chips">
+                  <button class="btn sm" id="btn-geo-top">Top</button>
+                  <button class="btn sm" id="btn-geo-reset">Orbit Reset</button>
+                </div>
+              </div>
+              <canvas id="godseye-canvas" style="width:100%; height:360px; background:#050b14; border-radius:10px; border:1px solid var(--border); cursor:grab;"></canvas>
+            </div>
+            <div class="card span-4">
+              <div class="card-head"><div class="card-title">Live Fleet &amp; Passive USB MCUs</div></div>
+              <div id="spatial-legend" style="display:flex; flex-direction:column; gap:8px;"></div>
+              <div class="honesty-banner">Sample floorplan &amp; radio rings are illustrative only. No physical mmWave radar or camera is attached.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 14. ENGINEERING -->
+        <section class="view" id="view-engineering">
+          <div class="section-header">
+            <div>
+              <h1>Engineering &amp; 3D CAD Studio (GTX 970)</h1>
+              <p class="section-sub">Local Blender 5.0.1 &amp; OpenSCAD 2021.01 renderer + client-side STL inspection (no arbitrary shell execution).</p>
+            </div>
+            <button class="btn primary sm" id="btn-render-cad">▶ Render OpenSCAD Preview</button>
+          </div>
+          <div class="panel-grid">
+            <div class="card span-6">
+              <div class="card-head"><div class="card-title">Live OpenSCAD 3D Preview</div></div>
+              <div id="cad-engine-info" class="kpi-row"></div>
+              <img id="cad-preview-img" class="cad-preview-img" alt="OpenSCAD live rendered 3D preview" src="api/deck/cad/latest.png" />
+              <div id="cad-render-meta" class="mono" style="color:var(--text-muted);"></div>
+            </div>
+            <div class="card span-6">
+              <div class="card-head"><div class="card-title">Client-Side STL Viewer (Max 40,000 Triangles)</div></div>
+              <input id="stl-file-input" type="file" accept=".stl" class="nav-search" />
+              <canvas id="stl-canvas" style="width:100%; height:290px; background:#050b14; border-radius:10px; border:1px solid var(--border);"></canvas>
+              <div id="stl-meta" class="mono" style="color:var(--text-muted);">Load a local .stl file exported from Blender or OpenSCAD. Files stay in this browser tab.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 15. ROBOTICS SIMULATION -->
+        <section class="view" id="view-robotics">
+          <div class="section-header">
+            <div>
+              <h1>Robotics Simulation Lab</h1>
+              <p class="section-sub">Interactive Q-learning obstacle grid + Codex deterministic held-out evaluation · Zero physical motor actuation.</p>
+            </div>
+            <span class="pill warn"><span class="dot"></span> SIMULATION ONLY · NO MOTOR ACTUATION</span>
+          </div>
+          <div class="panel-grid">
+            <div class="card span-8">
+              <div class="card-head">
+                <div class="card-title">Rover Grid Simulation (Click Cells to Toggle Obstacles)</div>
+                <div class="chips">
+                  <button class="btn primary sm" id="btn-rover-train">Train 500 Episodes</button>
+                  <button class="btn sm" id="btn-rover-replay">Replay Policy</button>
+                  <button class="btn sm" id="btn-rover-reset">Reset</button>
+                </div>
+              </div>
+              <canvas id="rover-canvas" style="width:100%; height:340px; background:#050b14; border-radius:10px; border:1px solid var(--border); cursor:pointer;"></canvas>
+              <div id="rover-info" class="mono" style="color:var(--text-muted);"></div>
+            </div>
+            <div class="card span-4">
+              <div class="card-head"><div class="card-title">Codex Held-Out Policy Evaluation</div></div>
+              <div id="rover-backend-eval" class="kpi-row"></div>
+              <div class="honesty-banner">No physical vehicle, serial port, or motor controller is connected. Hardware safety stop qualification is required before any supervised physical trial.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 16. ADMINISTRATION -->
+        <section class="view" id="view-admin">
+          <div class="section-header">
+            <div>
+              <h1>Administration Hub</h1>
+              <p class="section-sub">Verified Open WebUI 0.11.3 administration routes, credential rotation status, and independent StorageNode monitoring.</p>
+            </div>
+          </div>
+          <div class="panel-grid" id="admin-cards"></div>
+        </section>
+
+        <!-- 17. MEMORY & CONTEXT CENTER (PHASE 10C) -->
+        <section class="view" id="view-memory-context">
+          <div class="section-header">
+            <div>
+              <h1>Memory &amp; Context Center</h1>
+              <p class="section-sub">12-layer permanent memory manager, context token allocation, hybrid FTS5+vector health, capability catalog, and curated operator actions.</p>
+            </div>
+            <div class="chips">
+              <button class="btn sm" id="btn-mem-refresh">↻ Refresh Memory &amp; Context</button>
+              <button class="btn sm" id="btn-mem-rebuild" title="Requires explicit confirmation">Rebuild Indexes</button>
+            </div>
+          </div>
+          <div class="kpi-row" id="mem-overview-kpis"></div>
+          <div class="panel-grid">
+            <div class="card span-6">
+              <div class="card-head">
+                <div class="card-title">Context Allocation &amp; TED Telemetry</div>
+                <span class="nav-badge" id="mem-idle-guard">Idle Guard</span>
+              </div>
+              <div id="mem-token-bars" class="kpi-row"></div>
+            </div>
+            <div class="card span-6">
+              <div class="card-head">
+                <div class="card-title">Capability Catalog (Selective Loading)</div>
+                <span class="nav-badge" id="cap-summary-badge">0 registered</span>
+              </div>
+              <table class="table">
+                <thead><tr><th>Capability</th><th>Category</th><th>Status</th><th>Est. Tok</th></tr></thead>
+                <tbody id="cap-catalog-tbody"></tbody>
+              </table>
+            </div>
+            <div class="card span-12">
+              <div class="card-head">
+                <div class="card-title">Curated Memory Inspector (ACL-Scoped)</div>
+                <form id="mem-search-form" style="display:flex; gap:8px;">
+                  <input id="mem-search-q" class="nav-search" style="max-width:240px;" placeholder="Hybrid search memories..." />
+                  <button class="btn primary sm" type="submit">Search</button>
+                </form>
+              </div>
+              <div id="mem-action-status" class="mono" style="color:var(--text-muted); margin-bottom:8px;"></div>
+              <table class="table">
+                <thead><tr><th>Layer</th><th>Title / Excerpt</th><th>Provenance</th><th>Flags</th><th>Actions</th></tr></thead>
+                <tbody id="mem-items-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 18. CONTINUOUS ENGINEERING ORCHESTRATOR (PHASE 12A) -->
+        <section class="view" id="view-orchestration">
+          <div class="section-header">
+            <div>
+              <h1>Engineering Orchestrator</h1>
+              <p class="section-sub">ControllerNode single-authority coordinator: GitHub issues, persistent leases, 98% quota windows, shadow parity, checkpoints &amp; approval requests.</p>
+            </div>
+            <button class="btn sm" id="btn-orch-refresh">↻ Refresh Orchestrator</button>
+          </div>
+          <div class="kpi-row" id="orch-kpis"></div>
+          <div class="panel-grid">
+            <div class="card span-6">
+              <div class="card-head"><div class="card-title">Approved GitHub Backlog &amp; Dependencies</div></div>
+              <table class="table">
+                <thead><tr><th>Issue</th><th>Owner</th><th>State</th><th>Deps / PR</th></tr></thead>
+                <tbody id="orch-issues-tbody"></tbody>
+              </table>
+            </div>
+            <div class="card span-6">
+              <div class="card-head"><div class="card-title">Agent Utilization, Limits &amp; Resets</div></div>
+              <table class="table">
+                <thead><tr><th>Agent</th><th>Status</th><th>Util %</th><th>Reset / Cost</th></tr></thead>
+                <tbody id="orch-agents-tbody"></tbody>
+              </table>
+            </div>
+            <div class="card span-6">
+              <div class="card-head"><div class="card-title">Shadow Execution &amp; Local Transfers</div></div>
+              <div id="orch-shadow-list" class="kpi-row"></div>
+            </div>
+            <div class="card span-6">
+              <div class="card-head"><div class="card-title">Pending Operator Approvals &amp; Checkpoints</div></div>
+              <div id="orch-approvals-list" class="kpi-row"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 19. DREAM MODE (PHASE 13B) -->
+        <section class="view" id="view-dream-mode">
+          <div class="section-header">
+            <div>
+              <h1>Dream Mode · Autonomous Idle Learning</h1>
+              <p class="section-sub">Interactive chat, voice, infrastructure &amp; monitoring always preempt background training. Zero user data or auto-promotion.</p>
+            </div>
+            <div class="chips">
+              <button class="btn sm" id="btn-dream-refresh">↻ Refresh</button>
+              <button class="btn sm" id="btn-dream-pause">⏸ Pause</button>
+              <button class="btn primary sm" id="btn-dream-resume">▶ Resume</button>
+              <button class="btn sm" id="btn-dream-disable">⛔ Disable</button>
+            </div>
+          </div>
+          <div id="dream-control-msg" class="mono" style="color:var(--text-muted); margin-bottom:8px;"></div>
+          <div class="kpi-row" id="dream-kpis"></div>
+          <div class="panel-grid">
+            <div class="card span-6">
+              <div class="card-head">
+                <div class="card-title">Active &amp; Recent Training Jobs</div>
+                <span class="nav-badge" id="dream-lease-badge">0 leases</span>
+              </div>
+              <table class="table">
+                <thead><tr><th>Specialist / Candidate</th><th>State &amp; Progress</th><th>Loss / Val</th><th>ETA &amp; Energy</th></tr></thead>
+                <tbody id="dream-jobs-tbody"></tbody>
+              </table>
+            </div>
+            <div class="card span-6">
+              <div class="card-head">
+                <div class="card-title">Hardware Availability &amp; Preflight Gates</div>
+                <span class="nav-badge" id="dream-audit-badge">Audit Gate</span>
+              </div>
+              <div id="dream-hw-gates" class="kpi-row"></div>
+            </div>
+            <div class="card span-6">
+              <div class="card-head"><div class="card-title">Improvement History (Disjoint Eval)</div></div>
+              <table class="table">
+                <thead><tr><th>Specialist</th><th>Baseline → Cand</th><th>Delta</th><th>Promoted</th></tr></thead>
+                <tbody id="dream-exps-tbody"></tbody>
+              </table>
+            </div>
+            <div class="card span-6">
+              <div class="card-head"><div class="card-title">Durable Checkpoints</div></div>
+              <table class="table">
+                <thead><tr><th>Checkpoint</th><th>Step</th><th>Loss / Val</th><th>Reason</th></tr></thead>
+                <tbody id="dream-ckpts-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

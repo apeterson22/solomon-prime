@@ -1,0 +1,21 @@
+[Unit]
+Description=SolomonPrime Command Deck (Sanitized Template)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=solomon
+Group=solomon
+EnvironmentFile=/etc/solomonprime/deck.env
+Environment=PYTHONPATH=/opt/solomonprime/app
+ExecStart=/opt/solomonprime/.venv/bin/python -B /opt/solomonprime/tools/run_command_deck.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/solomonprime
+
+[Install]
+WantedBy=multi-user.target
