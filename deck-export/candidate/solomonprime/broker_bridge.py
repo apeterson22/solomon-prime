@@ -447,6 +447,7 @@ def build_dual_bridge_app(
     local_token_file: str | Path,
     mcp_token_file: str | Path,
     owner: str = "operator",
+    validation_source: Callable[[], Any] | None = None,
 ) -> Any:
     """Build the FastAPI dual-channel bridge backed strictly by the ControllerNode broker."""
     from fastapi import Depends, FastAPI, HTTPException
@@ -485,6 +486,18 @@ def build_dual_bridge_app(
     def status(_channel: str = Depends(check)) -> dict[str, Any]:
         """Get the most recent independent monitoring observation. Unknown means no fresh evidence."""
         return read_watch_health(watch_state_path)
+
+    @app.get("/validation/chat", operation_id="solomon_validate_chat")
+    def validation(_channel: str = Depends(check)) -> Any:
+        """Inspect the current server-selected T01 run. Never dispatch or grant approval."""
+        from fastapi.responses import JSONResponse
+        from .chat_validation import inspect_run
+
+        if _channel != "local":
+            raise HTTPException(status_code=403, detail="local validation only")
+        report = inspect_run(validation_source, broker)
+        code = {"OBSERVED": 200, "BLOCKED": 503, "FAIL": 409}[report["status"]]
+        return JSONResponse(report, status_code=code, headers={"Cache-Control": "no-store"})
 
     @app.get("/jobs", operation_id="solomon_jobs")
     def jobs(_channel: str = Depends(check)) -> list[dict[str, Any]]:
