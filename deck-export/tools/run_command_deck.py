@@ -22,6 +22,7 @@ for p in (ROOT / "candidate", ROOT):
     if p.is_dir() and str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+from solomonprime.edge_view import edge_view
 from solomonprime import command_deck as command_deck_mod
 from solomonprime.broker_bridge import BrokerJobAdapter
 from solomonprime.cad_visualization import DEFAULT_SOLOMON_NODE_SCAD, render_openscad_preview
@@ -46,6 +47,8 @@ def build_command_deck_app(
     cad_preview_dir: Path | None = None,
     default_owner: str = "operator",
     default_role: str = "admin",
+    edge_reader: Any | None = None,
+    render_request: Any | None = None,
 ) -> Any:
     from fastapi import FastAPI, HTTPException, Request
     from fastapi.responses import FileResponse
@@ -98,6 +101,28 @@ def build_command_deck_app(
             knowledge_graph_fetcher=knowledge_graph_fetcher,
             gpu_tracker=gpu_tracker,
         )
+
+    # Private adapters must use real session/ACL checks. The export's static
+    # principal is deliberately never used for either operation.
+    @app.get("/api/deck/edge")
+    async def get_edge(request: Request):
+        from fastapi.responses import JSONResponse
+        if edge_reader is None:
+            raise HTTPException(503, "No scoped edge reader")
+        return JSONResponse(edge_view(await edge_reader(request)),
+                            headers={"Cache-Control": "private, no-store"})
+
+    @app.post("/api/deck/cad/render")
+    async def request_preview(request: Request):
+        from fastapi.responses import Response
+        if render_request is None:
+            raise HTTPException(503, "No authorized workstation renderer")
+        if request.headers.get("content-type", "").split(";")[0] != "application/json" or await request.body() != b"{}":
+            raise HTTPException(400, "Only the fixed preview is supported")
+        png = await render_request(request)
+        if not isinstance(png, bytes) or len(png) > 4000000 or not png.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise HTTPException(502, "Invalid preview")
+        return Response(png, media_type="image/png", headers={"Cache-Control": "private, no-store"})
 
     @app.get("/api/deck/navigation")
     def get_navigation(request: Request, q: str = "") -> dict[str, Any]:

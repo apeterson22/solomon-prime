@@ -388,7 +388,7 @@
               <h1>Vision Readiness &amp; Authorized Local Camera</h1>
               <p class="section-sub">Local VLM VRAM evaluation (preserving Qwen3.5-27B) + explicit local browser camera preview with auto-stop.</p>
             </div>
-            <span class="pill warn" id="cam-indicator-pill"><span class="dot"></span> NO CAMERA ATTACHED</span>
+            <span class="pill warn" id="cam-indicator-pill"><span class="dot"></span> Checking camera sources</span>
           </div>
           <div class="panel-grid">
             <div class="card span-6">
@@ -414,7 +414,7 @@
               <h1>God's Eye Spatial &amp; Fleet Visualization</h1>
               <p class="section-sub">Rotatable 3D home wireframe (illustrative layers) + live multi-host mesh + honest physical sensor banners.</p>
             </div>
-            <span class="pill warn"><span class="dot"></span> NO PHYSICAL MMWAVE / CAMERA ATTACHED</span>
+            <span id="sp-cam" class="pill warn">Checking sources</span>
           </div>
           <div class="panel-grid">
             <div class="card span-8">
@@ -430,8 +430,14 @@
             <div class="card span-4">
               <div class="card-head"><div class="card-title">Live Fleet &amp; Passive USB MCUs</div></div>
               <div id="spatial-legend" style="display:flex; flex-direction:column; gap:8px;"></div>
-              <div class="honesty-banner">Sample floorplan &amp; radio rings are illustrative only. No physical mmWave radar or camera is attached.</div>
+              <div class="honesty-banner">Illustrative geometry. Device associations are separate from physical occupancy.</div>
             </div>
+          </div>
+          <div class="card edge-card">
+            <div class="card-head"><div class="card-title">Wi-Fi · authorized observations</div>
+              <span id="radio-count" class="pill">Checking</span></div>
+            <div id="radio-list" class="radio-list"></div>
+            <p class="section-sub">Zones refer to access points. Device assignment does not establish who is present.</p>
           </div>
         </section>
 
@@ -440,15 +446,15 @@
           <div class="section-header">
             <div>
               <h1>Engineering &amp; 3D CAD Studio (GTX 970)</h1>
-              <p class="section-sub">Local Blender 5.0.1 &amp; OpenSCAD 2021.01 renderer + client-side STL inspection (no arbitrary shell execution).</p>
+              <p class="section-sub">Workstation Blender &amp; OpenSCAD renderer + client-side STL inspection (no arbitrary shell execution).</p>
             </div>
-            <button class="btn primary sm" id="btn-render-cad">▶ Render OpenSCAD Preview</button>
+            <button class="btn primary sm" id="btn-render-cad">Render on workstation</button>
           </div>
           <div class="panel-grid">
             <div class="card span-6">
               <div class="card-head"><div class="card-title">Live OpenSCAD 3D Preview</div></div>
               <div id="cad-engine-info" class="kpi-row"></div>
-              <img id="cad-preview-img" class="cad-preview-img" alt="OpenSCAD live rendered 3D preview" src="api/deck/cad/latest.png" />
+              <img id="cad-preview-img" class="cad-preview-img" alt="OpenSCAD live rendered 3D preview" hidden />
               <div id="cad-render-meta" class="mono" style="color:var(--text-muted);"></div>
             </div>
             <div class="card span-6">

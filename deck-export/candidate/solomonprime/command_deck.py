@@ -644,12 +644,8 @@ def collect_command_deck_snapshot(
             "simulated": False,
             "mmwave_attached": False,
             "camera_attached": cam["available"],
-            "controller-node_usb_devices": [
-                {"id": "2341:0043", "label": "Arduino Uno R3 (passive)", "mode": "passive"},
-                {"id": "04d9:b534", "label": "Holtek LGT8F328P (passive)", "mode": "passive"},
-                {"id": "303a:1001", "label": "Espressif USB JTAG (passive)", "mode": "passive"},
-            ],
-            "note": "No physical mmWave radar or USB cameras are attached; simulated sensors are never shown as live telemetry.",
+            "controller-node_usb_devices": [],
+            "note": "Controller-local probe only. Fleet access and browser preview are reported separately.",
         },
         "knowledge": knowledge_block,
         "models": [

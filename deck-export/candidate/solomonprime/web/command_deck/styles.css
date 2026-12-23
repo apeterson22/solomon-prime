@@ -412,3 +412,11 @@ a:hover { text-decoration: underline; }
   .menu-toggle { display: inline-flex; }
   .span-8, .span-6, .span-4 { grid-column: span 12; }
 }
+
+.edge-card { margin-top:16px; border-top:2px solid var(--accent-2); }
+.radio-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:12px; margin:12px 0; }
+.radio-list article { background:var(--bg-elev); padding:16px; border-radius:12px; border:1px solid var(--border); overflow-wrap:anywhere; }
+.radio-list strong { display:block; color:var(--text); margin-bottom:6px; }
+.radio-list meter { width:100%; display:block; margin-top:12px; accent-color:var(--accent-2); }
+.radio-list small { color:var(--text-muted); line-height:1.5; }
+#cad-preview-img[hidden] { display:none; }

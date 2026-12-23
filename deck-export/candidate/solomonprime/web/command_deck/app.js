@@ -33,13 +33,44 @@
     return res.json();
   }
 
+  let cameraGeneration = 0, edge = null, cameraTimer, previewURL;
+  function cameraBadges() {
+    const cam = state.snapshot?.cameras || {};
+    const names = (edge?.hosts || []).filter(h => h.cameras).map(h => h.host + " × " + h.cameras);
+    const text = state.camStream ? "Browser preview active" : cam.capture_active ? "Controller capture active" :
+      names.length ? names.join(" · ") : cam.available ? "Controller video nodes detected" : "No confirmed feed";
+    for (const id of ["pill-camera","cam-indicator-pill","sp-cam"]) {
+      const b = $(id); if (!b) continue;
+      b.className = "pill " + (state.camStream || cam.capture_active ? "danger" : names.length || cam.available ? "ok" : "warn");
+      b.textContent = "Camera · " + text;
+    }
+  }
+  async function refreshEdge() {
+    try {
+      edge = await api("api/deck/edge", {cache:"no-store",signal:AbortSignal.timeout(5000)});
+      if (!Number.isFinite(edge.at) || Math.abs(Date.now()/1000-edge.at) > 30 || !Array.isArray(edge.rows)) edge=null;
+    } catch { edge=null; }
+    cameraBadges();
+    const counts = $("edge-counts");
+    if (counts) counts.textContent = (edge?.hosts || []).map(h=>h.host+" · "+h.cameras+(h.limited?" (partial)":"")).join("  /  ") || "Awaiting scoped node reports";
+    const rows = edge?.rows || [];
+    $("radio-count").textContent = edge ? rows.length+" recent" : "Feed unavailable";
+    $("radio-list").innerHTML = rows.map(r => {
+      const level = Number.isFinite(r.rssi) ? Math.max(0, Math.min(100, (r.rssi+100)*1.5)) : null;
+      return '<article><strong>'+esc(r.label)+'</strong><small>'+[r.source,r.vendor,r.ap,r.area,r.assigned?"Assigned to "+r.assigned:"",level==null?"":r.rssi+" dBm"].filter(Boolean).map(esc).join(" · ")+'</small>'+(level==null?"":'<meter min="0" max="100" value="'+level+'"></meter>')+'</article>';
+    }).join("") || (edge ? "No fresh observations" : "Connect the authorized site reader");
+    setTimeout(refreshEdge, 10000);
+  }
   function stopLocalCamera() {
+    cameraGeneration++;
+    clearTimeout(cameraTimer);
     if (state.camStream) {
       state.camStream.getTracks().forEach((t) => t.stop());
       state.camStream = null;
     }
     const vid = $("local-cam-video");
     if (vid) vid.srcObject = null;
+    cameraBadges();
     const status = $("camera-status-body");
     if (status) status.textContent = "Camera off. Switching pages or hiding the tab ends capture immediately.";
   }
@@ -104,9 +135,7 @@
     wdPill.innerHTML = `<span class="dot"></span> Watchdog: ${esc(wdStatus)}`;
 
     const cam = snap.cameras || {};
-    const camPill = $("pill-camera");
-    camPill.className = `pill ${cam.capture_active ? "danger" : cam.available ? "ok" : "warn"}`;
-    camPill.innerHTML = `<span class="dot"></span> Camera: ${esc(cam.indicator || "NO_CAMERA_ATTACHED")}`;
+    cameraBadges();
 
     const wk = snap.gpu_attribution?.workstation_reservation || snap.cad?.workstation_gpu || {};
     const gpuPill = $("pill-gtx970");
@@ -186,7 +215,7 @@
       const cad = snap.cad || {};
       const bSt = cad.blender?.ready ? "Ready" : (cad.blender?.failure_class || "Absent");
       const oSt = cad.openscad?.ready ? "Ready" : (cad.openscad?.failure_class || "Absent");
-      return `<div class="kpi-row"><div class="kpi"><div class="kpi-label">Cameras (Live V4L2)</div><div class="kpi-val">${cam.device_count ?? 0}</div><div class="kpi-meta">${esc(cam.indicator)}</div></div><div class="kpi"><div class="kpi-label">Blender</div><div class="kpi-val" style="font-size:15px;">${esc(bSt)}</div><div class="kpi-meta">${esc(cad.blender?.ready ? (cad.blender?.version || "") : (cad.blender?.error || "Not installed"))}</div></div><div class="kpi"><div class="kpi-label">OpenSCAD</div><div class="kpi-val" style="font-size:15px;">${esc(oSt)}</div><div class="kpi-meta">${esc(cad.openscad?.ready ? (cad.openscad?.version || "") : (cad.openscad?.error || "Probe failed"))}</div></div></div>`;
+      return `<div class="kpi-row"><div class="kpi"><div class="kpi-label">Fleet video capture</div><div class="kpi-meta" id="edge-counts">${esc((edge?.hosts||[]).map(h=>h.host+" · "+h.cameras+(h.limited?" (partial)":"")).join(" / ")||"Awaiting scoped node reports")}</div><div class="kpi-label">Controller video nodes</div><div class="kpi-val">${cam.device_count ?? 0}</div><div class="kpi-meta">Controller only</div></div><div class="kpi"><div class="kpi-label">Controller Blender</div><div class="kpi-val" style="font-size:15px;">${esc(bSt)}</div><div class="kpi-meta">${esc(cad.blender?.ready ? (cad.blender?.version || "") : (cad.blender?.error || "Not installed"))}</div></div><div class="kpi"><div class="kpi-label">Controller OpenSCAD</div><div class="kpi-val" style="font-size:15px;">${esc(oSt)}</div><div class="kpi-meta">${esc(cad.openscad?.ready ? (cad.openscad?.version || "") : (cad.openscad?.error || "Probe failed"))}</div></div></div>`;
     }
     return "";
   }
@@ -260,22 +289,20 @@
     $("config-opt-body").innerHTML = `<div class="kpi-row"><div class="kpi"><div class="kpi-label">Active Champion</div><div class="kpi-meta">${esc(co.active_champion)}</div></div><div class="kpi"><div class="kpi-label">Paired Trial Gate</div><div class="kpi-val">${esc(co.required_paired_trials)} pairs</div><div class="kpi-meta">Auto-deploy disabled</div></div></div><ul>${(co.pending_recommendations || []).map((r) => `<li>${esc(r)}</li>`).join("")}</ul>`;
 
     const vr = snap.vision_readiness || {};
-    const pill = $("cam-indicator-pill");
     const cam = snap.cameras || {};
-    pill.className = `pill ${cam.capture_active ? "danger" : cam.available ? "ok" : "warn"}`;
-    pill.innerHTML = `<span class="dot"></span> ${esc(cam.indicator || "NO_CAMERA_ATTACHED")}`;
+    cameraBadges();
     $("vision-vlm-body").innerHTML = `
       <div class="kpi"><div class="kpi-label">Conversational Model Preserved</div><div class="kpi-meta">${esc(vr.conversational_model_preserved)}</div></div>
       <div class="kpi-label" style="margin-top:8px;">Installed Local Vision Models (No Download Required)</div>
-      <div class="kpi-row">${[...(vr.controller-node_installed_vlms || []), ...(vr.workstation-node_installed_vlms || [])].map((v) => `<div class="kpi"><div class="kpi-label">${esc(v.model || v.backend)}</div><div class="kpi-meta">${esc(v.placement || v.note || "")}</div></div>`).join("")}</div>`;
+      <div class="kpi-row">${[...(vr["controller-node_installed_vlms"] || []), ...(vr["workstation-node_installed_vlms"] || [])].map((v) => `<div class="kpi"><div class="kpi-label">${esc(v.model || v.backend)}</div><div class="kpi-meta">${esc(v.placement || v.note || "")}</div></div>`).join("")}</div>`;
 
     const cad = snap.cad || {};
-    $("cad-engine-info").innerHTML = `<div class="kpi"><div class="kpi-label">Blender</div><div class="kpi-val" style="font-size:15px;">${cad.blender?.ready ? "Ready" : esc(cad.blender?.failure_class || "Unavailable")}</div><div class="kpi-meta">${esc(cad.blender?.ready ? (cad.blender?.version || "") : (cad.blender?.error || cad.blender?.remediation || ""))}</div></div><div class="kpi"><div class="kpi-label">OpenSCAD</div><div class="kpi-val" style="font-size:15px;">${cad.openscad?.ready ? "Ready" : esc(cad.openscad?.failure_class || "Unavailable")}</div><div class="kpi-meta">${esc(cad.openscad?.ready ? (cad.openscad?.version || "") : (cad.openscad?.error || cad.openscad?.remediation || ""))}</div></div>`;
+    $("cad-engine-info").innerHTML = `<div class="kpi"><div class="kpi-label">Controller Blender</div><div class="kpi-val" style="font-size:15px;">${cad.blender?.ready ? "Ready" : esc(cad.blender?.failure_class || "Unavailable")}</div><div class="kpi-meta">${esc(cad.blender?.ready ? (cad.blender?.version || "") : (cad.blender?.error || cad.blender?.remediation || ""))}</div></div><div class="kpi"><div class="kpi-label">Controller OpenSCAD</div><div class="kpi-val" style="font-size:15px;">${cad.openscad?.ready ? "Ready" : esc(cad.openscad?.failure_class || "Unavailable")}</div><div class="kpi-meta">${esc(cad.openscad?.ready ? (cad.openscad?.version || "") : (cad.openscad?.error || cad.openscad?.remediation || ""))}</div></div>`;
 
     const rob = snap.robotics?.heldout_eval || {};
     $("rover-backend-eval").innerHTML = `<div class="kpi"><div class="kpi-label">Held-Out World</div><div class="kpi-val">${esc(Math.round((rob.success_rate || 0) * 100))}%</div><div class="kpi-meta">${esc(rob.episodes || 0)} episodes · ${esc(rob.collision_count || 0)} collisions</div></div><div class="kpi"><div class="kpi-label">Physical Actuation</div><div class="kpi-val">DISABLED</div><div class="kpi-meta">Simulation only</div></div>`;
 
-    const usb = snap.spatial?.controller-node_usb_devices || [];
+    const usb = snap.spatial?.["controller-node_usb_devices"] || [];
     $("spatial-legend").innerHTML = (snap.fleet?.nodes || []).map((n) => `<div class="kpi"><div class="kpi-label">${esc(n.role)}</div><div class="kpi-val" style="font-size:15px;">${esc(n.name)}</div><div class="kpi-meta">Heartbeat ${esc(n.heartbeat_age_s)}s · LIVE</div></div>`).join("") + usb.map((u) => `<div class="kpi"><div class="kpi-label">ControllerNode USB (${esc(u.mode)})</div><div class="kpi-meta mono">${esc(u.id)} · ${esc(u.label)}</div></div>`).join("");
   }
 
@@ -413,10 +440,14 @@
     });
     $("btn-cam-start").addEventListener("click", async () => {
       stopLocalCamera();
+      const generation = cameraGeneration;
       try {
         const st = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-        if (state.view !== "vision" || document.hidden) { st.getTracks().forEach((t) => t.stop()); return; }
+        if (generation !== cameraGeneration || state.view !== "vision" || document.hidden) { st.getTracks().forEach((t) => t.stop()); return; }
         state.camStream = st; $("local-cam-video").srcObject = st;
+        st.getVideoTracks()[0].onended = () => { if (generation === cameraGeneration) stopLocalCamera(); };
+        cameraTimer=setTimeout(stopLocalCamera,90000);
+        cameraBadges();
         $("camera-status-body").textContent = "CAPTURE ACTIVE · local browser preview only (zero upload/recording).";
       } catch { $("camera-status-body").textContent = "No camera available or permission denied."; }
     });
@@ -424,9 +455,19 @@
     document.addEventListener("visibilitychange", () => { if (document.hidden) stopLocalCamera(); });
     window.addEventListener("pagehide", stopLocalCamera);
     $("btn-render-cad").addEventListener("click", async () => {
-      const res = await api("api/deck/cad/render", { method: "POST", body: JSON.stringify({}) });
-      $("cad-preview-img").src = `api/deck/cad/latest.png?t=${Date.now()}`;
-      $("cad-render-meta").textContent = `Rendered ${res.bytes} B PNG in ${res.elapsed_ms} ms`;
+      const button = $("btn-render-cad"), img = $("cad-preview-img"), msg = $("cad-render-meta");
+      button.disabled=true; img.hidden=true;
+      if (previewURL) URL.revokeObjectURL(previewURL);
+      msg.textContent="Waiting for authorized workstation render…";
+      try {
+        const res=await fetch("api/deck/cad/render",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}",redirect:"error"});
+        if(!res.ok || res.headers.get("Content-Type")!=="image/png")throw Error("Workstation preview unavailable · HTTP "+res.status);
+        const blob=await res.blob();
+        img.src=previewURL=URL.createObjectURL(blob);
+        await img.decode(); img.hidden=false;
+        msg.textContent="Workstation preview · "+blob.size+" bytes";
+      } catch (e) { msg.textContent=e.message; }
+      finally { button.disabled=false; }
     });
     $("btn-geo-top").addEventListener("click", () => { state.geo.tilt = 1; state.geo.angle = 0; drawGodsEye(); });
     $("btn-geo-reset").addEventListener("click", () => { state.geo = { angle: -0.54, tilt: 0.54, zoom: 1.0 }; drawGodsEye(); });
@@ -811,6 +852,7 @@
   const initialView = params.get("view") || (window.location.hash ? window.location.hash.slice(1) : "overview");
   const initialTheme = params.get("theme");
   wireEvents();
+  refreshEdge();
   refreshAll().then(() => {
     if (initialTheme && ["command", "dark", "light"].includes(initialTheme)) applyTheme(initialTheme, false);
     if (initialView && document.getElementById(`view-${initialView}`)) switchView(initialView);
