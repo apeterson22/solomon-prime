@@ -708,7 +708,11 @@ describe("runMessageAction sandboxed media validation", () => {
       }
       // runMessageAction normalizes media paths through platform resolution.
       expect(result.sendResult?.mediaUrl).toBe(path.resolve(tmpFile));
-      const hostTmpOutsideSolomonPrime = path.join(os.tmpdir(), "outside-solomonprime", "test-media.png");
+      const hostTmpOutsideSolomonPrime = path.join(
+        os.tmpdir(),
+        "outside-solomonprime",
+        "test-media.png",
+      );
       await expect(
         runMessageAction({
           cfg: slackConfig,

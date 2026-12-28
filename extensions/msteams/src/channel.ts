@@ -1,4 +1,8 @@
-import type { ChannelMessageActionName, ChannelPlugin, SolomonPrimeConfig } from "solomonprime/plugin-sdk";
+import type {
+  ChannelMessageActionName,
+  ChannelPlugin,
+  SolomonPrimeConfig,
+} from "solomonprime/plugin-sdk";
 import {
   buildBaseChannelStatusSummary,
   buildChannelConfigSchema,

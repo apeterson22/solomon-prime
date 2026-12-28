@@ -33,7 +33,9 @@ export {
   syncSkillsToWorkspace,
 } from "./skills/workspace.js";
 
-export function resolveSkillsInstallPreferences(config?: SolomonPrimeConfig): SkillsInstallPreferences {
+export function resolveSkillsInstallPreferences(
+  config?: SolomonPrimeConfig,
+): SkillsInstallPreferences {
   const raw = config?.skills?.install;
   const preferBrew = raw?.preferBrew ?? true;
   const managerRaw = typeof raw?.nodeManager === "string" ? raw.nodeManager.trim() : "";

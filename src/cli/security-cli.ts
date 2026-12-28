@@ -37,7 +37,10 @@ export function registerSecurityCli(program: Command) {
         `\n${theme.heading("Examples:")}\n${formatHelpExamples([
           ["solomonprime security audit", "Run a local security audit."],
           ["solomonprime security audit --deep", "Include best-effort live Gateway probe checks."],
-          ["solomonprime security audit --fix", "Apply safe remediations and file-permission fixes."],
+          [
+            "solomonprime security audit --fix",
+            "Apply safe remediations and file-permission fixes.",
+          ],
           ["solomonprime security audit --json", "Output machine-readable JSON."],
         ])}\n\n${theme.muted("Docs:")} ${formatDocsLink("/cli/security", "docs.solomonprime.local/cli/security")}\n`,
     );

@@ -7,7 +7,9 @@ export type SolomonPrimeVersion = {
 
 const VERSION_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-(\d+))?/;
 
-export function parseSolomonPrimeVersion(raw: string | null | undefined): SolomonPrimeVersion | null {
+export function parseSolomonPrimeVersion(
+  raw: string | null | undefined,
+): SolomonPrimeVersion | null {
   if (!raw) {
     return null;
   }

@@ -25,7 +25,11 @@ describe("resolveAllowAlwaysPatterns", () => {
         {
           raw: exe,
           argv: [exe],
-          resolution: { rawExecutable: exe, resolvedPath: exe, executableName: "solomonprime-tool" },
+          resolution: {
+            rawExecutable: exe,
+            resolvedPath: exe,
+            executableName: "solomonprime-tool",
+          },
         },
       ],
     });

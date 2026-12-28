@@ -207,7 +207,9 @@ export type SolomonPrimePluginCliContext = {
   logger: PluginLogger;
 };
 
-export type SolomonPrimePluginCliRegistrar = (ctx: SolomonPrimePluginCliContext) => void | Promise<void>;
+export type SolomonPrimePluginCliRegistrar = (
+  ctx: SolomonPrimePluginCliContext,
+) => void | Promise<void>;
 
 export type SolomonPrimePluginServiceContext = {
   config: SolomonPrimeConfig;
@@ -262,7 +264,10 @@ export type SolomonPrimePluginApi = {
     opts?: SolomonPrimePluginHookOptions,
   ) => void;
   registerHttpHandler: (handler: SolomonPrimePluginHttpHandler) => void;
-  registerHttpRoute: (params: { path: string; handler: SolomonPrimePluginHttpRouteHandler }) => void;
+  registerHttpRoute: (params: {
+    path: string;
+    handler: SolomonPrimePluginHttpRouteHandler;
+  }) => void;
   registerChannel: (registration: SolomonPrimePluginChannelRegistration | ChannelPlugin) => void;
   registerGatewayMethod: (method: string, handler: GatewayRequestHandler) => void;
   registerCli: (registrar: SolomonPrimePluginCliRegistrar, opts?: { commands?: string[] }) => void;

@@ -219,8 +219,14 @@ ${theme.muted("Docs:")} ${formatDocsLink("/cli/agent", "docs.solomonprime.local/
         `
 ${theme.heading("Examples:")}
 ${formatHelpExamples([
-  ['solomonprime agents set-identity --agent main --name "SolomonPrime" --emoji "🦞"', "Set name + emoji."],
-  ["solomonprime agents set-identity --agent main --avatar avatars/solomonprime.png", "Set avatar path."],
+  [
+    'solomonprime agents set-identity --agent main --name "SolomonPrime" --emoji "🦞"',
+    "Set name + emoji.",
+  ],
+  [
+    "solomonprime agents set-identity --agent main --avatar avatars/solomonprime.png",
+    "Set avatar path.",
+  ],
   [
     "solomonprime agents set-identity --workspace ~/.solomonprime/workspace --from-identity",
     "Load from IDENTITY.md.",

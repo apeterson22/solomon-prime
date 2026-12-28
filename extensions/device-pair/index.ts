@@ -1,4 +1,5 @@
 import os from "node:os";
+import qrcode from "qrcode-terminal";
 import type { SolomonPrimePluginApi } from "solomonprime/plugin-sdk";
 import {
   approveDevicePairing,
@@ -7,7 +8,6 @@ import {
   runPluginCommandWithTimeout,
   resolveTailnetHostWithRunner,
 } from "solomonprime/plugin-sdk";
-import qrcode from "qrcode-terminal";
 
 function renderQrAscii(data: string): Promise<string> {
   return new Promise((resolve) => {
@@ -432,9 +432,13 @@ export default function register(api: SolomonPrimePluginApi) {
             if (send) {
               await send(
                 target,
-                ["Scan this QR code with the SolomonPrime iOS app:", "", "```", qrAscii, "```"].join(
-                  "\n",
-                ),
+                [
+                  "Scan this QR code with the SolomonPrime iOS app:",
+                  "",
+                  "```",
+                  qrAscii,
+                  "```",
+                ].join("\n"),
                 {
                   ...(ctx.messageThreadId != null ? { messageThreadId: ctx.messageThreadId } : {}),
                   ...(ctx.accountId ? { accountId: ctx.accountId } : {}),

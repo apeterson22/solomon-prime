@@ -74,10 +74,16 @@ describe("message action capability checks", () => {
     activateMessageActionTestRegistry();
 
     expect(
-      supportsChannelMessageButtonsForChannel({ cfg: {} as SolomonPrimeConfig, channel: "discord" }),
+      supportsChannelMessageButtonsForChannel({
+        cfg: {} as SolomonPrimeConfig,
+        channel: "discord",
+      }),
     ).toBe(true);
     expect(
-      supportsChannelMessageButtonsForChannel({ cfg: {} as SolomonPrimeConfig, channel: "telegram" }),
+      supportsChannelMessageButtonsForChannel({
+        cfg: {} as SolomonPrimeConfig,
+        channel: "telegram",
+      }),
     ).toBe(false);
     expect(
       supportsChannelMessageCardsForChannel({ cfg: {} as SolomonPrimeConfig, channel: "telegram" }),

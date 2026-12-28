@@ -545,7 +545,10 @@ export function registerMemoryCli(program: Command) {
         `\n${theme.heading("Examples:")}\n${formatHelpExamples([
           ["solomonprime memory status", "Show index and provider status."],
           ["solomonprime memory index --force", "Force a full reindex."],
-          ['solomonprime memory search --query "deployment notes"', "Search indexed memory entries."],
+          [
+            'solomonprime memory search --query "deployment notes"',
+            "Search indexed memory entries.",
+          ],
           ["solomonprime memory status --json", "Output machine-readable JSON."],
         ])}\n\n${theme.muted("Docs:")} ${formatDocsLink("/cli/memory", "docs.solomonprime.local/cli/memory")}\n`,
     );

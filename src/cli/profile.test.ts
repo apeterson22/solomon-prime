@@ -149,9 +149,9 @@ describe("formatCliCommand", () => {
   });
 
   it("trims whitespace from profile", () => {
-    expect(formatCliCommand("solomonprime doctor --fix", { SOLOMONPRIME_PROFILE: "  jbsolomonprime  " })).toBe(
-      "solomonprime --profile jbsolomonprime doctor --fix",
-    );
+    expect(
+      formatCliCommand("solomonprime doctor --fix", { SOLOMONPRIME_PROFILE: "  jbsolomonprime  " }),
+    ).toBe("solomonprime --profile jbsolomonprime doctor --fix");
   });
 
   it("handles command with no args after solomonprime", () => {

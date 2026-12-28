@@ -1,5 +1,9 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { MarkdownTableMode, SolomonPrimeConfig, OutboundReplyPayload } from "solomonprime/plugin-sdk";
+import type {
+  MarkdownTableMode,
+  SolomonPrimeConfig,
+  OutboundReplyPayload,
+} from "solomonprime/plugin-sdk";
 import {
   createScopedPairingAccess,
   createReplyPrefixOptions,

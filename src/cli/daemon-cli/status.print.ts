@@ -306,5 +306,7 @@ export function printDaemonStatus(status: DaemonStatus, opts: { json: boolean })
   }
 
   defaultRuntime.log(`${label("Troubles:")} run ${formatCliCommand("solomonprime status")}`);
-  defaultRuntime.log(`${label("Troubleshooting:")} https://docs.solomonprime.local/troubleshooting`);
+  defaultRuntime.log(
+    `${label("Troubleshooting:")} https://docs.solomonprime.local/troubleshooting`,
+  );
 }

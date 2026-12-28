@@ -87,7 +87,8 @@ export function resolveGatewayServiceDescription(params: {
     params.description ??
     formatGatewayServiceDescription({
       profile: params.env.SOLOMONPRIME_PROFILE,
-      version: params.environment?.SOLOMONPRIME_SERVICE_VERSION ?? params.env.SOLOMONPRIME_SERVICE_VERSION,
+      version:
+        params.environment?.SOLOMONPRIME_SERVICE_VERSION ?? params.env.SOLOMONPRIME_SERVICE_VERSION,
     })
   );
 }

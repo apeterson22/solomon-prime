@@ -35,7 +35,11 @@ export type ParsedHookFrontmatter = Record<string, string>;
 export type Hook = {
   name: string;
   description: string;
-  source: "solomonprime-bundled" | "solomonprime-managed" | "solomonprime-workspace" | "solomonprime-plugin";
+  source:
+    | "solomonprime-bundled"
+    | "solomonprime-managed"
+    | "solomonprime-workspace"
+    | "solomonprime-plugin";
   pluginId?: string;
   filePath: string; // Path to HOOK.md
   baseDir: string; // Directory containing hook

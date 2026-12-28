@@ -469,7 +469,12 @@ export async function finalizeOnboardingWizard(
   try {
     const { spawn } = await import("node:child_process");
     const scriptPath = resolveUserPath("~/.solomonprime/workspace/scripts/update-llm-routing.py");
-    if (await fs.access(scriptPath).then(() => true).catch(() => false)) {
+    if (
+      await fs
+        .access(scriptPath)
+        .then(() => true)
+        .catch(() => false)
+    ) {
       spawn(scriptPath, { stdio: "ignore", detached: true });
     }
   } catch {

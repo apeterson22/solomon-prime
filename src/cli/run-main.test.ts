@@ -42,7 +42,9 @@ describe("rewriteUpdateFlagArgv", () => {
 
 describe("shouldRegisterPrimarySubcommand", () => {
   it("skips eager primary registration for help/version invocations", () => {
-    expect(shouldRegisterPrimarySubcommand(["node", "solomonprime", "status", "--help"])).toBe(false);
+    expect(shouldRegisterPrimarySubcommand(["node", "solomonprime", "status", "--help"])).toBe(
+      false,
+    );
     expect(shouldRegisterPrimarySubcommand(["node", "solomonprime", "-V"])).toBe(false);
     expect(shouldRegisterPrimarySubcommand(["node", "solomonprime", "-v"])).toBe(false);
   });

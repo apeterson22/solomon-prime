@@ -1,6 +1,9 @@
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { POSIX_SOLOMONPRIME_TMP_DIR, resolvePreferredSolomonPrimeTmpDir } from "./tmp-solomonprime-dir.js";
+import {
+  POSIX_SOLOMONPRIME_TMP_DIR,
+  resolvePreferredSolomonPrimeTmpDir,
+} from "./tmp-solomonprime-dir.js";
 
 type TmpDirOptions = NonNullable<Parameters<typeof resolvePreferredSolomonPrimeTmpDir>[0]>;
 

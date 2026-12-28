@@ -145,7 +145,10 @@ function createEnvReverter(updates: EnvUpdate[]) {
   };
 }
 
-export function applySkillEnvOverrides(params: { skills: SkillEntry[]; config?: SolomonPrimeConfig }) {
+export function applySkillEnvOverrides(params: {
+  skills: SkillEntry[];
+  config?: SolomonPrimeConfig;
+}) {
   const { skills, config } = params;
   const updates: EnvUpdate[] = [];
 

@@ -251,7 +251,10 @@ export function installUnhandledRejectionHandler(): void {
     }
 
     if (isConfigError(reason)) {
-      console.error("[solomonprime] CONFIGURATION ERROR - requires fix:", formatUncaughtError(reason));
+      console.error(
+        "[solomonprime] CONFIGURATION ERROR - requires fix:",
+        formatUncaughtError(reason),
+      );
       process.exit(1);
       return;
     }

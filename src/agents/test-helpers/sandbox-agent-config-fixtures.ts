@@ -1,6 +1,8 @@
 import type { SolomonPrimeConfig } from "../../config/config.js";
 
-type AgentToolsConfig = NonNullable<NonNullable<SolomonPrimeConfig["agents"]>["list"]>[number]["tools"];
+type AgentToolsConfig = NonNullable<
+  NonNullable<SolomonPrimeConfig["agents"]>["list"]
+>[number]["tools"];
 type SandboxToolsConfig = {
   allow?: string[];
   deny?: string[];

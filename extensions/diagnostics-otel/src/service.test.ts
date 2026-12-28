@@ -99,7 +99,8 @@ vi.mock("@opentelemetry/semantic-conventions", () => ({
 }));
 
 vi.mock("solomonprime/plugin-sdk", async () => {
-  const actual = await vi.importActual<typeof import("solomonprime/plugin-sdk")>("solomonprime/plugin-sdk");
+  const actual =
+    await vi.importActual<typeof import("solomonprime/plugin-sdk")>("solomonprime/plugin-sdk");
   return {
     ...actual,
     registerLogTransport: registerLogTransportMock,

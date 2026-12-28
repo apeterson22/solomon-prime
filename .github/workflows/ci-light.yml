@@ -4,11 +4,11 @@ on:
   push:
     branches:
       - dev
-      - 'feature/**'
+      - "feature/**"
   pull_request:
     branches:
       - dev
-      - 'feature/**'
+      - "feature/**"
 
 concurrency:
   group: ci-light-${{ github.workflow }}-${{ github.ref }}

@@ -185,7 +185,9 @@ describe("sessions tools", () => {
       return {};
     });
 
-    const tool = createSolomonPrimeTools().find((candidate) => candidate.name === "sessions_history");
+    const tool = createSolomonPrimeTools().find(
+      (candidate) => candidate.name === "sessions_history",
+    );
     expect(tool).toBeDefined();
     if (!tool) {
       throw new Error("missing sessions_history tool");
@@ -234,7 +236,9 @@ describe("sessions tools", () => {
       return {};
     });
 
-    const tool = createSolomonPrimeTools().find((candidate) => candidate.name === "sessions_history");
+    const tool = createSolomonPrimeTools().find(
+      (candidate) => candidate.name === "sessions_history",
+    );
     expect(tool).toBeDefined();
     if (!tool) {
       throw new Error("missing sessions_history tool");
@@ -298,7 +302,9 @@ describe("sessions tools", () => {
       return {};
     });
 
-    const tool = createSolomonPrimeTools().find((candidate) => candidate.name === "sessions_history");
+    const tool = createSolomonPrimeTools().find(
+      (candidate) => candidate.name === "sessions_history",
+    );
     expect(tool).toBeDefined();
     if (!tool) {
       throw new Error("missing sessions_history tool");
@@ -347,7 +353,9 @@ describe("sessions tools", () => {
       return {};
     });
 
-    const tool = createSolomonPrimeTools().find((candidate) => candidate.name === "sessions_history");
+    const tool = createSolomonPrimeTools().find(
+      (candidate) => candidate.name === "sessions_history",
+    );
     expect(tool).toBeDefined();
     if (!tool) {
       throw new Error("missing sessions_history tool");
@@ -388,7 +396,9 @@ describe("sessions tools", () => {
       return {};
     });
 
-    const tool = createSolomonPrimeTools().find((candidate) => candidate.name === "sessions_history");
+    const tool = createSolomonPrimeTools().find(
+      (candidate) => candidate.name === "sessions_history",
+    );
     expect(tool).toBeDefined();
     if (!tool) {
       throw new Error("missing sessions_history tool");
@@ -426,7 +436,9 @@ describe("sessions tools", () => {
       return {};
     });
 
-    const tool = createSolomonPrimeTools().find((candidate) => candidate.name === "sessions_history");
+    const tool = createSolomonPrimeTools().find(
+      (candidate) => candidate.name === "sessions_history",
+    );
     expect(tool).toBeDefined();
     if (!tool) {
       throw new Error("missing sessions_history tool");
@@ -454,7 +466,9 @@ describe("sessions tools", () => {
       return {};
     });
 
-    const tool = createSolomonPrimeTools().find((candidate) => candidate.name === "sessions_history");
+    const tool = createSolomonPrimeTools().find(
+      (candidate) => candidate.name === "sessions_history",
+    );
     expect(tool).toBeDefined();
     if (!tool) {
       throw new Error("missing sessions_history tool");

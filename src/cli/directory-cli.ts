@@ -75,7 +75,10 @@ export function registerDirectoryCli(program: Command) {
             'solomonprime directory peers list --channel slack --query "alice"',
             "Search contact/user IDs by name.",
           ],
-          ["solomonprime directory groups list --channel discord", "List available groups/channels."],
+          [
+            "solomonprime directory groups list --channel discord",
+            "List available groups/channels.",
+          ],
           [
             "solomonprime directory groups members --channel discord --group-id <id>",
             "List members for a specific group.",

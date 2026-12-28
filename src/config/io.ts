@@ -571,7 +571,10 @@ function stampConfigVersion(cfg: SolomonPrimeConfig): SolomonPrimeConfig {
   };
 }
 
-function warnIfConfigFromFuture(cfg: SolomonPrimeConfig, logger: Pick<typeof console, "warn">): void {
+function warnIfConfigFromFuture(
+  cfg: SolomonPrimeConfig,
+  logger: Pick<typeof console, "warn">,
+): void {
   const touched = cfg.meta?.lastTouchedVersion;
   if (!touched) {
     return;

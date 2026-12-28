@@ -4,7 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SolomonPrimePluginApi, SolomonPrimePluginToolContext } from "../../../src/plugins/types.js";
+import type {
+  SolomonPrimePluginApi,
+  SolomonPrimePluginToolContext,
+} from "../../../src/plugins/types.js";
 import {
   createWindowsCmdShimFixture,
   restorePlatformPathEnv,
@@ -49,7 +52,9 @@ function fakeApi(overrides: Partial<SolomonPrimePluginApi> = {}): SolomonPrimePl
   };
 }
 
-function fakeCtx(overrides: Partial<SolomonPrimePluginToolContext> = {}): SolomonPrimePluginToolContext {
+function fakeCtx(
+  overrides: Partial<SolomonPrimePluginToolContext> = {},
+): SolomonPrimePluginToolContext {
   return {
     config: {},
     workspaceDir: "/tmp",

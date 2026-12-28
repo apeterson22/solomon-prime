@@ -145,7 +145,10 @@ describe("workspace path resolution", () => {
       const tools = createSolomonPrimeCodingTools({ workspaceDir, config: cfg });
       const { readTool } = expectReadWriteEditTools(tools);
 
-      const outsideAbsolute = path.resolve(path.parse(workspaceDir).root, "outside-solomonprime.txt");
+      const outsideAbsolute = path.resolve(
+        path.parse(workspaceDir).root,
+        "outside-solomonprime.txt",
+      );
       await expect(
         readTool.execute("ws-read-at-prefix", { path: `@${outsideAbsolute}` }),
       ).rejects.toThrow(/Path escapes sandbox root/i);

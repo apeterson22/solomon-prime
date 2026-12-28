@@ -6,14 +6,14 @@ SolomonPrime is a production-hardened fork of [SolomonPrime](https://github.com/
 
 ### Core Enhancements
 
-| Enhancement | Description | Location |
-|-------------|-------------|----------|
-| **SNN-LNN Memory Optimization** | Hybrid Spiking Neural Network + Liquid Neural Network for memory compression, summarization, and extraction | `extensions/memory-snn-lnn/` |
-| **Cross-Provider Session Memory** | Canonical session key resolution — memory persists across provider switches | `src/config/sessions/cross-provider-memory.ts` |
-| **Model Quota Tracking** | Track token usage, costs, and health across 14+ models with auto-failover | `tools/model-quota/` |
-| **AegisQR Integration** | Encrypted, signed capsule format for secure model artifact distribution | `docs/integration/aegisqr-integration-plan.md` |
-| **Security Guidance** | Hermes plugin that warns on dangerous file-write patterns | Hermes bundled plugin |
-| **Langfuse Tracing** | SolomonPrime plugin for LLM observability via Langfuse | `extensions/langfuse-tracer/` |
+| Enhancement                       | Description                                                                                                 | Location                                       |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| **SNN-LNN Memory Optimization**   | Hybrid Spiking Neural Network + Liquid Neural Network for memory compression, summarization, and extraction | `extensions/memory-snn-lnn/`                   |
+| **Cross-Provider Session Memory** | Canonical session key resolution — memory persists across provider switches                                 | `src/config/sessions/cross-provider-memory.ts` |
+| **Model Quota Tracking**          | Track token usage, costs, and health across 14+ models with auto-failover                                   | `tools/model-quota/`                           |
+| **AegisQR Integration**           | Encrypted, signed capsule format for secure model artifact distribution                                     | `docs/integration/aegisqr-integration-plan.md` |
+| **Security Guidance**             | Hermes plugin that warns on dangerous file-write patterns                                                   | Hermes bundled plugin                          |
+| **Langfuse Tracing**              | SolomonPrime plugin for LLM observability via Langfuse                                                      | `extensions/langfuse-tracer/`                  |
 
 ### Model Ecosystem
 
@@ -80,12 +80,12 @@ pnpm solomonprime gateway start
 
 ## Extensions
 
-| Extension | Purpose | Tests |
-|-----------|---------|-------|
-| `memory-snn-lnn` | SNN-LNN hybrid memory optimization | 32/32 passing |
-| `langfuse-tracer` | LLM observability via Langfuse | — |
-| `memory-core` | File-backed memory search | Built-in |
-| `memory-lancedb` | LanceDB vector memory | Built-in |
+| Extension         | Purpose                            | Tests         |
+| ----------------- | ---------------------------------- | ------------- |
+| `memory-snn-lnn`  | SNN-LNN hybrid memory optimization | 32/32 passing |
+| `langfuse-tracer` | LLM observability via Langfuse     | —             |
+| `memory-core`     | File-backed memory search          | Built-in      |
+| `memory-lancedb`  | LanceDB vector memory              | Built-in      |
 
 ## Model Management
 

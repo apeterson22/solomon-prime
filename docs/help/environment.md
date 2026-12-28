@@ -85,16 +85,16 @@ Both resolve from process env at activation time. SecretRef details are document
 
 ## Path-related env vars
 
-| Variable               | Purpose                                                                                                                                                                          |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Variable                   | Purpose                                                                                                                                                                                  |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SOLOMONPRIME_HOME`        | Override the home directory used for all internal path resolution (`~/.solomonprime/`, agent dirs, sessions, credentials). Useful when running SolomonPrime as a dedicated service user. |
-| `SOLOMONPRIME_STATE_DIR`   | Override the state directory (default `~/.solomonprime`).                                                                                                                            |
+| `SOLOMONPRIME_STATE_DIR`   | Override the state directory (default `~/.solomonprime`).                                                                                                                                |
 | `SOLOMONPRIME_CONFIG_PATH` | Override the config file path (default `~/.apeterson22/solomon-prime.json`).                                                                                                             |
 
 ## Logging
 
-| Variable             | Purpose                                                                                                                                                                                      |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Variable                 | Purpose                                                                                                                                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SOLOMONPRIME_LOG_LEVEL` | Override log level for both file and console (e.g. `debug`, `trace`). Takes precedence over `logging.level` and `logging.consoleLevel` in config. Invalid values are ignored with a warning. |
 
 ### `SOLOMONPRIME_HOME`

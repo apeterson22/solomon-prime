@@ -266,9 +266,9 @@ function buildCoreToolGroupMap() {
     list.push(tool.id);
     sectionToolMap.set(groupId, list);
   }
-  const solomonprimeTools = CORE_TOOL_DEFINITIONS.filter((tool) => tool.includeInSolomonPrimeGroup).map(
-    (tool) => tool.id,
-  );
+  const solomonprimeTools = CORE_TOOL_DEFINITIONS.filter(
+    (tool) => tool.includeInSolomonPrimeGroup,
+  ).map((tool) => tool.id);
   return {
     "group:solomonprime": solomonprimeTools,
     ...Object.fromEntries(sectionToolMap.entries()),

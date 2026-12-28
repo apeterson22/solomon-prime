@@ -54,7 +54,11 @@ let resolveSandboxContext: typeof import("./sandbox/context.js").resolveSandboxC
 let resolveSandboxConfigForAgent: typeof import("./sandbox/config.js").resolveSandboxConfigForAgent;
 let resolveSandboxRuntimeStatus: typeof import("./sandbox/runtime-status.js").resolveSandboxRuntimeStatus;
 
-async function resolveContext(config: SolomonPrimeConfig, sessionKey: string, workspaceDir: string) {
+async function resolveContext(
+  config: SolomonPrimeConfig,
+  sessionKey: string,
+  workspaceDir: string,
+) {
   return resolveSandboxContext({
     config,
     sessionKey,

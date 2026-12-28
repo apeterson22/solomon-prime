@@ -32,7 +32,10 @@ function setWhatsAppAllowFrom(cfg: SolomonPrimeConfig, allowFrom?: string[]): So
   return mergeWhatsAppConfig(cfg, { allowFrom }, { unsetOnUndefined: ["allowFrom"] });
 }
 
-function setWhatsAppSelfChatMode(cfg: SolomonPrimeConfig, selfChatMode: boolean): SolomonPrimeConfig {
+function setWhatsAppSelfChatMode(
+  cfg: SolomonPrimeConfig,
+  selfChatMode: boolean,
+): SolomonPrimeConfig {
   return mergeWhatsAppConfig(cfg, { selfChatMode });
 }
 

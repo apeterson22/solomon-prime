@@ -63,7 +63,9 @@ describe("config io paths", () => {
   it("honors explicit SOLOMONPRIME_CONFIG_PATH override", async () => {
     await withTempHome(async (home) => {
       const customPath = await writeConfig(home, ".solomonprime", 20002, "custom.json");
-      const io = createIoForHome(home, { SOLOMONPRIME_CONFIG_PATH: customPath } as NodeJS.ProcessEnv);
+      const io = createIoForHome(home, {
+        SOLOMONPRIME_CONFIG_PATH: customPath,
+      } as NodeJS.ProcessEnv);
       expect(io.configPath).toBe(customPath);
       expect(io.loadConfig().gateway?.port).toBe(20002);
     });

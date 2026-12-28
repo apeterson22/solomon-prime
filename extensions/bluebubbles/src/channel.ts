@@ -1,4 +1,8 @@
-import type { ChannelAccountSnapshot, ChannelPlugin, SolomonPrimeConfig } from "solomonprime/plugin-sdk";
+import type {
+  ChannelAccountSnapshot,
+  ChannelPlugin,
+  SolomonPrimeConfig,
+} from "solomonprime/plugin-sdk";
 import {
   applyAccountNameToChannelSection,
   buildChannelConfigSchema,

@@ -474,7 +474,9 @@ function collectRiskyToolExposureContexts(cfg: SolomonPrimeConfig): {
 // Exported collectors
 // --------------------------------------------------------------------------
 
-export function collectAttackSurfaceSummaryFindings(cfg: SolomonPrimeConfig): SecurityAuditFinding[] {
+export function collectAttackSurfaceSummaryFindings(
+  cfg: SolomonPrimeConfig,
+): SecurityAuditFinding[] {
   const group = summarizeGroupPolicy(cfg);
   const elevated = cfg.tools?.elevated?.enabled !== false;
   const webhooksEnabled = cfg.hooks?.enabled === true;
@@ -768,7 +770,9 @@ export function collectSandboxDockerNoopFindings(cfg: SolomonPrimeConfig): Secur
   return findings;
 }
 
-export function collectSandboxDangerousConfigFindings(cfg: SolomonPrimeConfig): SecurityAuditFinding[] {
+export function collectSandboxDangerousConfigFindings(
+  cfg: SolomonPrimeConfig,
+): SecurityAuditFinding[] {
   const findings: SecurityAuditFinding[] = [];
   const agents = Array.isArray(cfg.agents?.list) ? cfg.agents.list : [];
 
@@ -916,7 +920,9 @@ export function collectSandboxDangerousConfigFindings(cfg: SolomonPrimeConfig): 
   return findings;
 }
 
-export function collectNodeDenyCommandPatternFindings(cfg: SolomonPrimeConfig): SecurityAuditFinding[] {
+export function collectNodeDenyCommandPatternFindings(
+  cfg: SolomonPrimeConfig,
+): SecurityAuditFinding[] {
   const findings: SecurityAuditFinding[] = [];
   const denyListRaw = cfg.gateway?.nodes?.denyCommands;
   if (!Array.isArray(denyListRaw) || denyListRaw.length === 0) {
@@ -1002,7 +1008,9 @@ export function collectNodeDangerousAllowCommandFindings(
   return findings;
 }
 
-export function collectMinimalProfileOverrideFindings(cfg: SolomonPrimeConfig): SecurityAuditFinding[] {
+export function collectMinimalProfileOverrideFindings(
+  cfg: SolomonPrimeConfig,
+): SecurityAuditFinding[] {
   const findings: SecurityAuditFinding[] = [];
   if (cfg.tools?.profile !== "minimal") {
     return findings;
@@ -1257,7 +1265,9 @@ export function collectExposureMatrixFindings(cfg: SolomonPrimeConfig): Security
   return findings;
 }
 
-export function collectLikelyMultiUserSetupFindings(cfg: SolomonPrimeConfig): SecurityAuditFinding[] {
+export function collectLikelyMultiUserSetupFindings(
+  cfg: SolomonPrimeConfig,
+): SecurityAuditFinding[] {
   const findings: SecurityAuditFinding[] = [];
   const signals = listPotentialMultiUserSignals(cfg);
   if (signals.length === 0) {

@@ -30,7 +30,10 @@ function listEnabledAccounts(cfg: SolomonPrimeConfig) {
   );
 }
 
-function isReactionsEnabled(accounts: ReturnType<typeof listEnabledAccounts>, cfg: SolomonPrimeConfig) {
+function isReactionsEnabled(
+  accounts: ReturnType<typeof listEnabledAccounts>,
+  cfg: SolomonPrimeConfig,
+) {
   for (const account of accounts) {
     const gate = createActionGate(
       (account.config.actions ??

@@ -24,7 +24,10 @@ const gatewayEnv = {
   SOLOMONPRIME_GATEWAY_PASSWORD: "env-password",
 } as NodeJS.ProcessEnv;
 
-function makeRemoteGatewayConfig(remote: { token?: string; password?: string }): SolomonPrimeConfig {
+function makeRemoteGatewayConfig(remote: {
+  token?: string;
+  password?: string;
+}): SolomonPrimeConfig {
   return {
     gateway: {
       mode: "remote",

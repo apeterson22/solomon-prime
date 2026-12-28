@@ -201,7 +201,9 @@ describe("commands registry", () => {
   });
 
   it("normalizes telegram-style command mentions for the current bot", () => {
-    expect(normalizeCommandBody("/help@solomonprime", { botUsername: "solomonprime" })).toBe("/help");
+    expect(normalizeCommandBody("/help@solomonprime", { botUsername: "solomonprime" })).toBe(
+      "/help",
+    );
     expect(
       normalizeCommandBody("/help@solomonprime args", {
         botUsername: "solomonprime",

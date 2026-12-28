@@ -29,7 +29,10 @@ const SANDBOX_EXAMPLES = {
   recreate: [
     ["solomonprime sandbox recreate --all", "Recreate all containers."],
     ["solomonprime sandbox recreate --session main", "Recreate a specific session."],
-    ["solomonprime sandbox recreate --agent mybot", "Recreate a specific agent (includes sub-agents)."],
+    [
+      "solomonprime sandbox recreate --agent mybot",
+      "Recreate a specific agent (includes sub-agents).",
+    ],
     ["solomonprime sandbox recreate --browser --all", "Recreate only browser containers."],
     ["solomonprime sandbox recreate --all --force", "Skip confirmation."],
   ],

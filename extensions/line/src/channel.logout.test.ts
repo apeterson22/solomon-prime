@@ -1,4 +1,8 @@
-import type { SolomonPrimeConfig, PluginRuntime, ResolvedLineAccount } from "solomonprime/plugin-sdk";
+import type {
+  SolomonPrimeConfig,
+  PluginRuntime,
+  ResolvedLineAccount,
+} from "solomonprime/plugin-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createRuntimeEnv } from "../../test-utils/runtime-env.js";
 import { linePlugin } from "./channel.js";

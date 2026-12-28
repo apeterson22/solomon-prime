@@ -1,6 +1,8 @@
 import type { SolomonPrimeConfig } from "../../config/config.js";
 
-export function makeModelFallbackCfg(overrides: Partial<SolomonPrimeConfig> = {}): SolomonPrimeConfig {
+export function makeModelFallbackCfg(
+  overrides: Partial<SolomonPrimeConfig> = {},
+): SolomonPrimeConfig {
   return {
     agents: {
       defaults: {

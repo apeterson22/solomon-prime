@@ -407,7 +407,11 @@ describe("Slack native command argument menus", () => {
     reportLongHandler = requireHandler(harness.commands, "/reportlong", "/reportlong");
     unsafeConfirmHandler = requireHandler(harness.commands, "/unsafeconfirm", "/unsafeconfirm");
     argMenuHandler = requireHandler(harness.actions, "solomonprime_cmdarg", "arg-menu action");
-    argMenuOptionsHandler = requireHandler(harness.options, "solomonprime_cmdarg", "arg-menu options");
+    argMenuOptionsHandler = requireHandler(
+      harness.options,
+      "solomonprime_cmdarg",
+      "arg-menu options",
+    );
   });
 
   beforeEach(() => {

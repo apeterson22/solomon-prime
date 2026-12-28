@@ -107,8 +107,6 @@
     "mac:package": "bash scripts/package-mac-app.sh",
     "mac:restart": "bash scripts/restart-mac.sh",
     "moltbot:rpc": "node scripts/run-node.mjs agent --mode rpc --json",
-    "solomonprime": "node scripts/run-node.mjs",
-    "solomonprime:rpc": "node scripts/run-node.mjs agent --mode rpc --json",
     "plugins:sync": "node --import tsx scripts/sync-plugin-versions.ts",
     "prepack": "pnpm build && pnpm ui:build",
     "prepare": "command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1 && git config core.hooksPath git-hooks || exit 0",
@@ -116,6 +114,8 @@
     "protocol:gen": "node --import tsx scripts/protocol-gen.ts",
     "protocol:gen:swift": "node --import tsx scripts/protocol-gen-swift.ts",
     "release:check": "node --import tsx scripts/release-check.ts",
+    "solomonprime": "node scripts/run-node.mjs",
+    "solomonprime:rpc": "node scripts/run-node.mjs agent --mode rpc --json",
     "start": "node scripts/run-node.mjs",
     "test": "node scripts/test-parallel.mjs",
     "test:all": "pnpm lint && pnpm build && pnpm test && pnpm test:e2e && pnpm test:live && pnpm test:docker:all",
@@ -248,7 +248,12 @@
       "qs": "6.14.2",
       "@sinclair/typebox": "0.34.48",
       "tar": "7.5.9",
-      "tough-cookie": "4.1.3"
+      "tough-cookie": "4.1.3",
+      "@grammyjs/types": "3.24.0",
+      "grammy": "1.40.1",
+      "@clack/prompts": "1.0.1",
+      "@clack/core": "1.0.1",
+      "discord-api-types": "0.38.37"
     },
     "onlyBuiltDependencies": [
       "@lydell/node-pty",

@@ -425,6 +425,8 @@ describe("resolveAgentConfig", () => {
     vi.stubEnv("SOLOMONPRIME_STATE_DIR", "");
 
     const agentDir = resolveAgentDir({} as SolomonPrimeConfig, "main");
-    expect(agentDir).toBe(path.join(path.resolve(home), ".solomonprime", "agents", "main", "agent"));
+    expect(agentDir).toBe(
+      path.join(path.resolve(home), ".solomonprime", "agents", "main", "agent"),
+    );
   });
 });

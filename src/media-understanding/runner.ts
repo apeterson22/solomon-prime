@@ -421,7 +421,9 @@ async function resolveKeyEntry(params: {
   return null;
 }
 
-function resolveImageModelFromAgentDefaults(cfg: SolomonPrimeConfig): MediaUnderstandingModelConfig[] {
+function resolveImageModelFromAgentDefaults(
+  cfg: SolomonPrimeConfig,
+): MediaUnderstandingModelConfig[] {
   const refs: string[] = [];
   const primary = resolveAgentModelPrimaryValue(cfg.agents?.defaults?.imageModel);
   if (primary?.trim()) {

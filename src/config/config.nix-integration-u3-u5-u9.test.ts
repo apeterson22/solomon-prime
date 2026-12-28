@@ -54,7 +54,9 @@ describe("Nix integration (U3, U5, U9)", () => {
 
   describe("U5: CONFIG_PATH and STATE_DIR env var overrides", () => {
     it("STATE_DIR defaults to ~/.solomonprime when env not set", () => {
-      expect(resolveStateDir(envWith({ SOLOMONPRIME_STATE_DIR: undefined }))).toMatch(/\.solomonprime$/);
+      expect(resolveStateDir(envWith({ SOLOMONPRIME_STATE_DIR: undefined }))).toMatch(
+        /\.solomonprime$/,
+      );
     });
 
     it("STATE_DIR respects SOLOMONPRIME_STATE_DIR override", () => {
@@ -66,7 +68,9 @@ describe("Nix integration (U3, U5, U9)", () => {
     it("STATE_DIR respects SOLOMONPRIME_HOME when state override is unset", () => {
       const customHome = path.join(path.sep, "custom", "home");
       expect(
-        resolveStateDir(envWith({ SOLOMONPRIME_HOME: customHome, SOLOMONPRIME_STATE_DIR: undefined })),
+        resolveStateDir(
+          envWith({ SOLOMONPRIME_HOME: customHome, SOLOMONPRIME_STATE_DIR: undefined }),
+        ),
       ).toBe(path.join(path.resolve(customHome), ".solomonprime"));
     });
 
@@ -103,7 +107,10 @@ describe("Nix integration (U3, U5, U9)", () => {
       await withTempHome(async (home) => {
         expect(
           resolveConfigPathCandidate(
-            envWith({ SOLOMONPRIME_HOME: home, SOLOMONPRIME_CONFIG_PATH: "~/.solomonprime/custom.json" }),
+            envWith({
+              SOLOMONPRIME_HOME: home,
+              SOLOMONPRIME_CONFIG_PATH: "~/.solomonprime/custom.json",
+            }),
             () => home,
           ),
         ).toBe(path.join(home, ".solomonprime", "custom.json"));

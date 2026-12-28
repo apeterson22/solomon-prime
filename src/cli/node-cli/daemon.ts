@@ -55,7 +55,10 @@ type NodeDaemonStatusOptions = {
 };
 
 function renderNodeServiceStartHints(): string[] {
-  const base = [formatCliCommand("solomonprime node install"), formatCliCommand("solomonprime node start")];
+  const base = [
+    formatCliCommand("solomonprime node install"),
+    formatCliCommand("solomonprime node start"),
+  ];
   switch (process.platform) {
     case "darwin":
       return [
@@ -143,7 +146,9 @@ export async function runNodeDaemonInstall(opts: NodeDaemonInstallOptions) {
     });
     if (!json) {
       defaultRuntime.log(`Node service already ${service.loadedText}.`);
-      defaultRuntime.log(`Reinstall with: ${formatCliCommand("solomonprime node install --force")}`);
+      defaultRuntime.log(
+        `Reinstall with: ${formatCliCommand("solomonprime node install --force")}`,
+      );
     }
     return;
   }

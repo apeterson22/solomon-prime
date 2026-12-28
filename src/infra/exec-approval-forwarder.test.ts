@@ -57,7 +57,9 @@ function createForwarder(params: {
   return { deliver, forwarder };
 }
 
-function makeSessionCfg(options: { discordExecApprovalsEnabled?: boolean } = {}): SolomonPrimeConfig {
+function makeSessionCfg(
+  options: { discordExecApprovalsEnabled?: boolean } = {},
+): SolomonPrimeConfig {
   return {
     ...(options.discordExecApprovalsEnabled
       ? {
@@ -220,7 +222,9 @@ describe("exec approval forwarder", () => {
 
   it("prefers turn-source routing over stale session last route", async () => {
     vi.useFakeTimers();
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "solomonprime-exec-approval-forwarder-test-"));
+    const tmpDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), "solomonprime-exec-approval-forwarder-test-"),
+    );
     try {
       const storePath = path.join(tmpDir, "sessions.json");
       fs.writeFileSync(

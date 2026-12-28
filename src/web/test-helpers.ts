@@ -125,7 +125,9 @@ export function resetBaileysMocks() {
 }
 
 export function getLastSocket(): MockBaileysSocket {
-  const getter = (globalThis as Record<PropertyKey, unknown>)[Symbol.for("solomonprime:lastSocket")];
+  const getter = (globalThis as Record<PropertyKey, unknown>)[
+    Symbol.for("solomonprime:lastSocket")
+  ];
   if (typeof getter === "function") {
     return (getter as () => MockBaileysSocket)();
   }

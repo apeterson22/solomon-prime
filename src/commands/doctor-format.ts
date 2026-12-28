@@ -57,7 +57,9 @@ export function buildGatewayRuntimeHints(
     hints.push(`Then reinstall: ${formatCliCommand("solomonprime gateway install", env)}`);
   }
   if (runtime.missingUnit) {
-    hints.push(`Service not installed. Run: ${formatCliCommand("solomonprime gateway install", env)}`);
+    hints.push(
+      `Service not installed. Run: ${formatCliCommand("solomonprime gateway install", env)}`,
+    );
     if (fileLog) {
       hints.push(`File logs: ${fileLog}`);
     }

@@ -1,4 +1,8 @@
-import type { ChannelOnboardingAdapter, SolomonPrimeConfig, WizardPrompter } from "solomonprime/plugin-sdk";
+import type {
+  ChannelOnboardingAdapter,
+  SolomonPrimeConfig,
+  WizardPrompter,
+} from "solomonprime/plugin-sdk";
 import { DEFAULT_ACCOUNT_ID, normalizeAccountId } from "solomonprime/plugin-sdk/account-id";
 import {
   listMattermostAccountIds,

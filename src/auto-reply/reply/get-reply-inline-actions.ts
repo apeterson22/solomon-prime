@@ -1,6 +1,6 @@
 import { collectTextContentBlocks } from "../../agents/content-blocks.js";
-import { createSolomonPrimeTools } from "../../agents/solomonprime-tools.js";
 import type { SkillCommandSpec } from "../../agents/skills.js";
+import { createSolomonPrimeTools } from "../../agents/solomonprime-tools.js";
 import { applyOwnerOnlyToolPolicy } from "../../agents/tool-policy.js";
 import { getChannelDock } from "../../channels/dock.js";
 import type { SolomonPrimeConfig } from "../../config/config.js";

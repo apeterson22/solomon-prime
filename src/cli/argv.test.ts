@@ -148,9 +148,9 @@ describe("argv helpers", () => {
   it("parses verbose flags", () => {
     expect(getVerboseFlag(["node", "solomonprime", "status", "--verbose"])).toBe(true);
     expect(getVerboseFlag(["node", "solomonprime", "status", "--debug"])).toBe(false);
-    expect(getVerboseFlag(["node", "solomonprime", "status", "--debug"], { includeDebug: true })).toBe(
-      true,
-    );
+    expect(
+      getVerboseFlag(["node", "solomonprime", "status", "--debug"], { includeDebug: true }),
+    ).toBe(true);
   });
 
   it.each([

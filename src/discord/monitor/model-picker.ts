@@ -541,7 +541,9 @@ function buildModelRows(params: {
  * Source-of-truth data for Discord picker views. This intentionally reuses the
  * same provider/model resolver used by text and Telegram model commands.
  */
-export async function loadDiscordModelPickerData(cfg: SolomonPrimeConfig): Promise<ModelsProviderData> {
+export async function loadDiscordModelPickerData(
+  cfg: SolomonPrimeConfig,
+): Promise<ModelsProviderData> {
   return buildModelsProviderData(cfg);
 }
 

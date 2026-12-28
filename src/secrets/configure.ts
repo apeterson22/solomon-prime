@@ -185,7 +185,9 @@ function buildCandidates(config: SolomonPrimeConfig): ConfigureCandidate[] {
   return out;
 }
 
-function toSourceChoices(config: SolomonPrimeConfig): Array<{ value: SecretRefSource; label: string }> {
+function toSourceChoices(
+  config: SolomonPrimeConfig,
+): Array<{ value: SecretRefSource; label: string }> {
   const hasSource = (source: SecretRefSource) =>
     Object.values(config.secrets?.providers ?? {}).some((provider) => provider?.source === source);
   const choices: Array<{ value: SecretRefSource; label: string }> = [
@@ -673,7 +675,10 @@ async function configureProvidersInteractive(config: SolomonPrimeConfig): Promis
   }
 }
 
-function collectProviderPlanChanges(params: { original: SolomonPrimeConfig; next: SolomonPrimeConfig }): {
+function collectProviderPlanChanges(params: {
+  original: SolomonPrimeConfig;
+  next: SolomonPrimeConfig;
+}): {
   upserts: Record<string, SecretProviderConfig>;
   deletes: string[];
 } {

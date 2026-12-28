@@ -374,7 +374,9 @@ function collectTelegramAllowFromLists(
   return refs;
 }
 
-function scanTelegramAllowFromUsernameEntries(cfg: SolomonPrimeConfig): TelegramAllowFromUsernameHit[] {
+function scanTelegramAllowFromUsernameEntries(
+  cfg: SolomonPrimeConfig,
+): TelegramAllowFromUsernameHit[] {
   const hits: TelegramAllowFromUsernameHit[] = [];
 
   const scanList = (pathLabel: string, list: unknown) => {
@@ -1742,7 +1744,9 @@ export async function loadAndMaybeMigrateDoctorConfig(params: {
     if (shouldRepair) {
       cfg = normalized.config;
     } else {
-      fixHints.push(`Run "${formatCliCommand("solomonprime doctor --fix")}" to apply these changes.`);
+      fixHints.push(
+        `Run "${formatCliCommand("solomonprime doctor --fix")}" to apply these changes.`,
+      );
     }
   }
 
@@ -1754,7 +1758,9 @@ export async function loadAndMaybeMigrateDoctorConfig(params: {
     if (shouldRepair) {
       cfg = autoEnable.config;
     } else {
-      fixHints.push(`Run "${formatCliCommand("solomonprime doctor --fix")}" to apply these changes.`);
+      fixHints.push(
+        `Run "${formatCliCommand("solomonprime doctor --fix")}" to apply these changes.`,
+      );
     }
   }
 
