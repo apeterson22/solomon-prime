@@ -150,7 +150,7 @@ Follow the onboarding prompts to set up your model provider (Anthropic, OpenAI, 
 Edit the config file:
 
 ```bash
-nano ~/.apeterson22/solomon-prime.json
+nano ~/.solomonprime/solomonprime.json
 ```
 
 Add your channels:

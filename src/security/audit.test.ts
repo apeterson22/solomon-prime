@@ -2208,7 +2208,7 @@ describe("security audit", () => {
 
     const res = await audit(cfg, {
       stateDir: "/Users/test/Dropbox/.solomonprime",
-      configPath: "/Users/test/Dropbox/.apeterson22/solomon-prime.json",
+      configPath: "/Users/test/Dropbox/.solomonprime/solomonprime.json",
     });
 
     expectFinding(res, "fs.synced_dir", "warn");

@@ -322,7 +322,7 @@ solomonprime status
 # 消息必须匹配 mentionPatterns 或显式提及；默认值在渠道 groups/guilds 中。
 # 多智能体：`agents.list[].groupChat.mentionPatterns` 覆盖全局模式。
 grep -n "agents\\|groupChat\\|mentionPatterns\\|channels\\.whatsapp\\.groups\\|channels\\.telegram\\.groups\\|channels\\.imessage\\.groups\\|channels\\.discord\\.guilds" \
-  "${SOLOMONPRIME_CONFIG_PATH:-$HOME/.apeterson22/solomon-prime.json}"
+  "${SOLOMONPRIME_CONFIG_PATH:-$HOME/.solomonprime/solomonprime.json}"
 ```
 
 **检查 3：** 检查日志
@@ -674,7 +674,7 @@ npm install -g solomonprime@<version>
 
 ```bash
 # 在配置中打开跟踪日志：
-#   ${SOLOMONPRIME_CONFIG_PATH:-$HOME/.apeterson22/solomon-prime.json} -> { logging: { level: "trace" } }
+#   ${SOLOMONPRIME_CONFIG_PATH:-$HOME/.solomonprime/solomonprime.json} -> { logging: { level: "trace" } }
 #
 # 然后运行详细命令将调试输出镜像到标准输出：
 solomonprime gateway --verbose

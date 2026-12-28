@@ -53,7 +53,7 @@ Set `browser.defaultProfile: "solomonprime"` if you want managed mode by default
 
 ## Configuration
 
-Browser settings live in `~/.apeterson22/solomon-prime.json`.
+Browser settings live in `~/.solomonprime/solomonprime.json`.
 
 ```json5
 {

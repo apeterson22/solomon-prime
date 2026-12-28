@@ -19,7 +19,7 @@ x-i18n:
 ## 快速设置（新手）
 
 1. 如果可能，使用**单独的手机号码**（推荐）。
-2. 在 `~/.apeterson22/solomon-prime.json` 中配置 WhatsApp。
+2. 在 `~/.solomonprime/solomonprime.json` 中配置 WhatsApp。
 3. 运行 `solomonprime channels login` 扫描二维码（关联设备）。
 4. 启动 Gateway 网关。
 

@@ -17,7 +17,7 @@ Last updated: 2026-01-01
 
 ## TL;DR
 
-- **Tailoring lives outside the repo:** `~/.solomonprime/workspace` (workspace) + `~/.apeterson22/solomon-prime.json` (config).
+- **Tailoring lives outside the repo:** `~/.solomonprime/workspace` (workspace) + `~/.solomonprime/solomonprime.json` (config).
 - **Stable workflow:** install the macOS app; let it run the bundled Gateway.
 - **Bleeding edge workflow:** run the Gateway yourself via `pnpm gateway:watch`, then let the macOS app attach in Local mode.
 
@@ -31,7 +31,7 @@ Last updated: 2026-01-01
 
 If you want “100% tailored to me” _and_ easy updates, keep your customization in:
 
-- **Config:** `~/.apeterson22/solomon-prime.json` (JSON/JSON5-ish)
+- **Config:** `~/.solomonprime/solomonprime.json` (JSON/JSON5-ish)
 - **Workspace:** `~/.solomonprime/workspace` (skills, prompts, memories; make it a private git repo)
 
 Bootstrap once:

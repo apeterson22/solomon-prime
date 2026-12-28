@@ -38,7 +38,7 @@ title: "Retry Policy"
 
 ## Configuration
 
-Set retry policy per provider in `~/.apeterson22/solomon-prime.json`:
+Set retry policy per provider in `~/.solomonprime/solomonprime.json`:
 
 ```json5
 {

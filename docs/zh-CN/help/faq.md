@@ -934,11 +934,11 @@ SolomonPrime 是一个**个人助手**和协调层，不是 IDE 替代品。使�
 
 ### 如何自定义 Skills 而不弄脏仓库
 
-使用托管覆盖而不是编辑仓库副本。将你的更改放在 `~/.solomonprime/skills/<name>/SKILL.md`（或通过 `~/.apeterson22/solomon-prime.json` 中的 `skills.load.extraDirs` 添加文件夹）。优先级是 `<workspace>/skills` > `~/.solomonprime/skills` > 内置，所以托管覆盖优先生效而不会修改 git。只有值得上游合并的编辑才应该放在仓库中并作为 PR 提交。
+使用托管覆盖而不是编辑仓库副本。将你的更改放在 `~/.solomonprime/skills/<name>/SKILL.md`（或通过 `~/.solomonprime/solomonprime.json` 中的 `skills.load.extraDirs` 添加文件夹）。优先级是 `<workspace>/skills` > `~/.solomonprime/skills` > 内置，所以托管覆盖优先生效而不会修改 git。只有值得上游合并的编辑才应该放在仓库中并作为 PR 提交。
 
 ### 可以从自定义文件夹加载 Skills 吗
 
-可以。通过 `~/.apeterson22/solomon-prime.json` 中的 `skills.load.extraDirs` 添加额外目录（最低优先级）。默认优先级保持不变：`<workspace>/skills` → `~/.solomonprime/skills` → 内置 → `skills.load.extraDirs`。`clawhub` 默认安装到 `./skills`，SolomonPrime 将其视为 `<workspace>/skills`。
+可以。通过 `~/.solomonprime/solomonprime.json` 中的 `skills.load.extraDirs` 添加额外目录（最低优先级）。默认优先级保持不变：`<workspace>/skills` → `~/.solomonprime/skills` → 内置 → `skills.load.extraDirs`。`clawhub` 默认安装到 `./skills`，SolomonPrime 将其视为 `<workspace>/skills`。
 
 ### 如何为不同任务使用不同模型
 
@@ -1222,7 +1222,7 @@ SolomonPrime 还会运行**静默的预压缩记忆刷新**，以提醒模型在
 
 ### 配置文件是什么格式？在哪里
 
-SolomonPrime 从 `$SOLOMONPRIME_CONFIG_PATH`（默认：`~/.apeterson22/solomon-prime.json`）读取可选的 **JSON5** 配置：
+SolomonPrime 从 `$SOLOMONPRIME_CONFIG_PATH`（默认：`~/.solomonprime/solomonprime.json`）读取可选的 **JSON5** 配置：
 
 ```
 $SOLOMONPRIME_CONFIG_PATH
@@ -1299,7 +1299,7 @@ Gateway 网关监视配置文件并支持热重载：
 
 恢复：
 
-- 从备份恢复（git 或复制的 `~/.apeterson22/solomon-prime.json`）。
+- 从备份恢复（git 或复制的 `~/.solomonprime/solomonprime.json`）。
 - 如果没有备份，重新运行 `solomonprime doctor` 并重新配置渠道/模型。
 - 如果这是意外情况，提交 bug 并附上你最后已知的配置或任何备份。
 - 本地编码智能体通常可以从日志或历史中重建工作配置。
@@ -1814,7 +1814,7 @@ MiniMax M2.1 有自己的文档：[MiniMax](/providers/minimax) 和
 - 聊天中的 `/model`（快速，按会话）
 - `solomonprime models set ...`（只更新模型配置）
 - `solomonprime configure --section models`（交互式）
-- 编辑 `~/.apeterson22/solomon-prime.json` 中的 `agents.defaults.model`
+- 编辑 `~/.solomonprime/solomonprime.json` 中的 `agents.defaults.model`
 
 避免使用部分对象执行 `config.apply`，除非你打算替换整个配置。如果你确实覆盖了配置，从备份恢复或重新运行 `solomonprime doctor` 来修复。
 

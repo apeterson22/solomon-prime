@@ -173,7 +173,7 @@ Choose **Feishu** and paste your App ID + App Secret.
 
 ### Configure via config file
 
-Edit `~/.apeterson22/solomon-prime.json`:
+Edit `~/.solomonprime/solomonprime.json`:
 
 ```json5
 {

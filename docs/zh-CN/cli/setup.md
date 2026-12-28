@@ -15,7 +15,7 @@ x-i18n:
 
 # `solomonprime setup`
 
-初始化 `~/.apeterson22/solomon-prime.json` 和智能体工作区。
+初始化 `~/.solomonprime/solomonprime.json` 和智能体工作区。
 
 相关内容：
 

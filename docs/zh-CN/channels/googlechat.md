@@ -90,8 +90,8 @@ Google Chat webhooks 需要一个公网 HTTPS 端点。为了安全起见，**�
    # 如果绑定到 localhost（127.0.0.1 或 0.0.0.0）：
    tailscale serve --bg --https 8443 http://127.0.0.1:18789
 
-   # 如果仅绑定到 Tailscale IP（例如 100.106.161.80）：
-   tailscale serve --bg --https 8443 http://100.106.161.80:18789
+   # 如果仅绑定到 Tailscale IP（例如 <tailscale-ip>）：
+   tailscale serve --bg --https 8443 http://<tailscale-ip>:18789
    ```
 
 3. **仅公开暴露 webhook 路径：**
@@ -100,8 +100,8 @@ Google Chat webhooks 需要一个公网 HTTPS 端点。为了安全起见，**�
    # 如果绑定到 localhost（127.0.0.1 或 0.0.0.0）：
    tailscale funnel --bg --set-path /googlechat http://127.0.0.1:18789/googlechat
 
-   # 如果仅绑定到 Tailscale IP（例如 100.106.161.80）：
-   tailscale funnel --bg --set-path /googlechat http://100.106.161.80:18789/googlechat
+   # 如果仅绑定到 Tailscale IP（例如 <tailscale-ip>）：
+   tailscale funnel --bg --set-path /googlechat http://<tailscale-ip>:18789/googlechat
    ```
 
 4. **授权节点访问 Funnel：**

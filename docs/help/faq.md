@@ -1012,11 +1012,11 @@ Showcase: [https://solomonprime.local/showcase](https://solomonprime.local/showc
 
 ### How do I customize skills without keeping the repo dirty
 
-Use managed overrides instead of editing the repo copy. Put your changes in `~/.solomonprime/skills/<name>/SKILL.md` (or add a folder via `skills.load.extraDirs` in `~/.apeterson22/solomon-prime.json`). Precedence is `<workspace>/skills` > `~/.solomonprime/skills` > bundled, so managed overrides win without touching git. Only upstream-worthy edits should live in the repo and go out as PRs.
+Use managed overrides instead of editing the repo copy. Put your changes in `~/.solomonprime/skills/<name>/SKILL.md` (or add a folder via `skills.load.extraDirs` in `~/.solomonprime/solomonprime.json`). Precedence is `<workspace>/skills` > `~/.solomonprime/skills` > bundled, so managed overrides win without touching git. Only upstream-worthy edits should live in the repo and go out as PRs.
 
 ### Can I load skills from a custom folder
 
-Yes. Add extra directories via `skills.load.extraDirs` in `~/.apeterson22/solomon-prime.json` (lowest precedence). Default precedence remains: `<workspace>/skills` → `~/.solomonprime/skills` → bundled → `skills.load.extraDirs`. `clawhub` installs into `./skills` by default, which SolomonPrime treats as `<workspace>/skills`.
+Yes. Add extra directories via `skills.load.extraDirs` in `~/.solomonprime/solomonprime.json` (lowest precedence). Default precedence remains: `<workspace>/skills` → `~/.solomonprime/skills` → bundled → `skills.load.extraDirs`. `clawhub` installs into `./skills` by default, which SolomonPrime treats as `<workspace>/skills`.
 
 ### How can I use different models for different tasks
 
@@ -1379,7 +1379,7 @@ Session state is owned by the **gateway host**. If you're in remote mode, the se
 
 ### What format is the config Where is it
 
-SolomonPrime reads an optional **JSON5** config from `$SOLOMONPRIME_CONFIG_PATH` (default: `~/.apeterson22/solomon-prime.json`):
+SolomonPrime reads an optional **JSON5** config from `$SOLOMONPRIME_CONFIG_PATH` (default: `~/.solomonprime/solomonprime.json`):
 
 ```
 $SOLOMONPRIME_CONFIG_PATH
@@ -1628,7 +1628,7 @@ else is removed.
 
 Recover:
 
-- Restore from backup (git or a copied `~/.apeterson22/solomon-prime.json`).
+- Restore from backup (git or a copied `~/.solomonprime/solomonprime.json`).
 - If you have no backup, re-run `solomonprime doctor` and reconfigure channels/models.
 - If this was unexpected, file a bug and include your last known config or any backup.
 - A local coding agent can often reconstruct a working config from logs or history.
@@ -2032,7 +2032,7 @@ Safe options:
 - `/model` in chat (quick, per-session)
 - `solomonprime models set ...` (updates just model config)
 - `solomonprime configure --section model` (interactive)
-- edit `agents.defaults.model` in `~/.apeterson22/solomon-prime.json`
+- edit `agents.defaults.model` in `~/.solomonprime/solomonprime.json`
 
 Avoid `config.apply` with a partial object unless you intend to replace the whole config.
 If you did overwrite config, restore from backup or re-run `solomonprime doctor` to repair.

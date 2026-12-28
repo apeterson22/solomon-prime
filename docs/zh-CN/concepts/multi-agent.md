@@ -40,7 +40,7 @@ Gateway 网关可以托管**一个智能体**（默认）或**多个智能体**�
 
 ## 路径（快速映射）
 
-- 配置：`~/.apeterson22/solomon-prime.json`（或 `SOLOMONPRIME_CONFIG_PATH`）
+- 配置：`~/.solomonprime/solomonprime.json`（或 `SOLOMONPRIME_CONFIG_PATH`）
 - 状态目录：`~/.solomonprime`（或 `SOLOMONPRIME_STATE_DIR`）
 - 工作区：`~/.solomonprime/workspace`（或 `~/.solomonprime/workspace-<agentId>`）
 - 智能体目录：`~/.solomonprime/agents/<agentId>/agent`（或 `agents.list[].agentDir`）
@@ -139,7 +139,7 @@ solomonprime agents list --bindings
 
 ## 示例：两个 WhatsApp → 两个智能体
 
-`~/.apeterson22/solomon-prime.json`（JSON5）：
+`~/.solomonprime/solomonprime.json`（JSON5）：
 
 ```js
 {

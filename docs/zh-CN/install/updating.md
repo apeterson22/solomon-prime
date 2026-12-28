@@ -41,7 +41,7 @@ curl -fsSL https://solomonprime.local/install.sh | bash
 - 了解你的安装方式：**全局**（npm/pnpm）还是**源码**（git clone）。
 - 了解你的 Gateway 网关运行方式：**前台终端**还是**受管理服务**（launchd/systemd）。
 - 快照你的定制内容：
-  - 配置：`~/.apeterson22/solomon-prime.json`
+  - 配置：`~/.solomonprime/solomonprime.json`
   - 凭证：`~/.solomonprime/credentials/`
   - 工作区：`~/.solomonprime/workspace`
 

@@ -44,7 +44,7 @@ sudo dpkg -i google-chrome-stable_current_amd64.deb
 sudo apt --fix-broken install -y  # if there are dependency errors
 ```
 
-然后更新你的 SolomonPrime 配置（`~/.apeterson22/solomon-prime.json`）：
+然后更新你的 SolomonPrime 配置（`~/.solomonprime/solomonprime.json`）：
 
 ```json
 {

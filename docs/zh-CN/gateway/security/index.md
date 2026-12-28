@@ -309,7 +309,7 @@ SolomonPrime 有两个独立的"谁可以触发我？"层：
 
 在 Gateway 网关主机上保持配置 + 状态私有：
 
-- `~/.apeterson22/solomon-prime.json`：`600`（仅用户读/写）
+- `~/.solomonprime/solomonprime.json`：`600`（仅用户读/写）
 - `~/.solomonprime`：`700`（仅用户）
 
 `solomonprime doctor` 可以警告并提供收紧这些权限的选项。

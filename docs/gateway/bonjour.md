@@ -73,7 +73,7 @@ access, bind explicitly and keep auth enabled.
 
 For tailnet‑only setups:
 
-- Set `gateway.bind: "tailnet"` in `~/.apeterson22/solomon-prime.json`.
+- Set `gateway.bind: "tailnet"` in `~/.solomonprime/solomonprime.json`.
 - Restart the Gateway (or restart the macOS menubar app).
 
 ## What advertises
@@ -166,7 +166,7 @@ sequences (e.g. spaces become `\032`).
 ## Disabling / configuration
 
 - `SOLOMONPRIME_DISABLE_BONJOUR=1` disables advertising (legacy: `SOLOMONPRIME_DISABLE_BONJOUR`).
-- `gateway.bind` in `~/.apeterson22/solomon-prime.json` controls the Gateway bind mode.
+- `gateway.bind` in `~/.solomonprime/solomonprime.json` controls the Gateway bind mode.
 - `SOLOMONPRIME_SSH_PORT` overrides the SSH port advertised in TXT (legacy: `SOLOMONPRIME_SSH_PORT`).
 - `SOLOMONPRIME_TAILNET_DNS` publishes a MagicDNS hint in TXT (legacy: `SOLOMONPRIME_TAILNET_DNS`).
 - `SOLOMONPRIME_CLI_PATH` overrides the advertised CLI path (legacy: `SOLOMONPRIME_CLI_PATH`).

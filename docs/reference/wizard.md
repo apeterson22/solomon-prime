@@ -17,7 +17,7 @@ For a high-level overview, see [Onboarding Wizard](/start/wizard).
 
 <Steps>
   <Step title="Existing config detection">
-    - If `~/.apeterson22/solomon-prime.json` exists, choose **Keep / Modify / Reset**.
+    - If `~/.solomonprime/solomonprime.json` exists, choose **Keep / Modify / Reset**.
     - Re-running the wizard does **not** wipe anything unless you explicitly choose **Reset**
       (or pass `--reset`).
     - CLI `--reset` defaults to `config+creds+sessions`; use `--reset-scope full`
@@ -241,7 +241,7 @@ Notes:
 
 ## What the wizard writes
 
-Typical fields in `~/.apeterson22/solomon-prime.json`:
+Typical fields in `~/.solomonprime/solomonprime.json`:
 
 - `agents.defaults.workspace`
 - `agents.defaults.model` / `models.providers` (if Minimax chosen)

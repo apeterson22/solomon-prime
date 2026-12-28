@@ -78,7 +78,7 @@ Security notes:
 Disable/override:
 
 - `SOLOMONPRIME_DISABLE_BONJOUR=1` disables advertising.
-- `gateway.bind` in `~/.apeterson22/solomon-prime.json` controls the Gateway bind mode.
+- `gateway.bind` in `~/.solomonprime/solomonprime.json` controls the Gateway bind mode.
 - `SOLOMONPRIME_SSH_PORT` overrides the SSH port advertised in TXT (defaults to 22).
 - `SOLOMONPRIME_TAILNET_DNS` publishes a `tailnetDns` hint (MagicDNS).
 - `SOLOMONPRIME_CLI_PATH` overrides the advertised CLI path.

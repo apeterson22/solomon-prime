@@ -19,7 +19,7 @@ SolomonPrime has two log “surfaces”:
 
 - Default rolling log file is under `/tmp/solomonprime/` (one file per day): `solomonprime-YYYY-MM-DD.log`
   - Date uses the gateway host's local timezone.
-- The log file path and level can be configured via `~/.apeterson22/solomon-prime.json`:
+- The log file path and level can be configured via `~/.solomonprime/solomonprime.json`:
   - `logging.file`
   - `logging.level`
 

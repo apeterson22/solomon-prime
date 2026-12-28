@@ -1,0 +1,59 @@
+# SolomonPrime Parameterized Configuration Example
+#
+# Copy to a local-only path outside Git (for example:
+#   ~/.local/state/solomonprime/config.local.yaml
+# or convert to ~/.local/state/solomonprime/solomonprime.json).
+# Never commit real tokens, keys, certificates, or private LAN/Tailscale IPs.
+
+gateway:
+  mode: local
+  # Bind options: loopback (recommended with Tailscale Serve), lan, tailnet, or custom
+  bind: "${SOLOMONPRIME_GATEWAY_BIND:-loopback}"
+  port: 18789
+
+  auth:
+    # Auth modes: token (default) | password (required for Tailscale Funnel)
+    mode: token
+    token: "${SOLOMONPRIME_GATEWAY_TOKEN}"
+    # Allow Tailscale Serve identity headers (verified via local `tailscale whois`)
+    allowTailscale: true
+
+  tls:
+    # Enable TLS for direct LAN / custom-host connections; auto-generates a local
+    # self-signed RSA-2048 cert + SHA-256 fingerprint under $SOLOMONPRIME_STATE_DIR/gateway/tls/
+    enabled: false
+    autoGenerate: true
+    certPath: "${SOLOMONPRIME_GATEWAY_TLS_CERT_PATH:-~/.local/state/solomonprime/gateway/tls/gateway-cert.pem}"
+    keyPath: "${SOLOMONPRIME_GATEWAY_TLS_KEY_PATH:-~/.local/state/solomonprime/gateway/tls/gateway-key.pem}"
+
+  tailscale:
+    # Modes: off | serve (tailnet HTTPS, loopback gateway) | funnel (public HTTPS, password required)
+    mode: off
+    resetOnExit: true
+
+  # Only set trustedProxies when running behind your own local reverse proxy
+  trustedProxies: []
+
+  remote:
+    # Used by remote CLI/node hosts when connecting to a gateway on another machine
+    # Example (Tailscale Serve): wss://your-gateway.your-tailnet.ts.net
+    url: "${SOLOMONPRIME_PUBLIC_URL:-}"
+
+plugins:
+  entries:
+    device-pair:
+      enabled: true
+      config:
+        # Optional explicit wss:// URL embedded into /pair QR & setup codes
+        publicUrl: "${SOLOMONPRIME_PUBLIC_URL:-}"
+
+storage:
+  # Keep active SQLite WAL databases and pairing state strictly on local SSD (never SMB/NFS)
+  stateDir: "${SOLOMONPRIME_STATE_DIR:-~/.local/state/solomonprime}"
+  devicesDir: "${SOLOMONPRIME_STATE_DIR:-~/.local/state/solomonprime}/devices"
+  nodesDir: "${SOLOMONPRIME_STATE_DIR:-~/.local/state/solomonprime}/nodes"
+
+models:
+  localOnlyDefault: true
+  paidFallbackAllowed: false
+  ollamaHost: "${OLLAMA_HOST:-http://127.0.0.1:11434}"

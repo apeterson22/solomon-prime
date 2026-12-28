@@ -268,7 +268,7 @@ enum AgentWorkspace {
         - Timezone (optional)
         - Notes
 
-        3) ~/.apeterson22/solomon-prime.json
+        3) ~/.solomonprime/solomonprime.json
         Set identity.name, identity.theme, identity.emoji to match IDENTITY.md.
 
         ## Cleanup

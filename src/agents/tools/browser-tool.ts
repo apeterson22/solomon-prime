@@ -251,7 +251,7 @@ function resolveBrowserBaseUrl(params: {
   }
   if (!resolved.enabled) {
     throw new Error(
-      "Browser control is disabled. Set browser.enabled=true in ~/.apeterson22/solomon-prime.json.",
+      "Browser control is disabled. Set browser.enabled=true in ~/.solomonprime/solomonprime.json.",
     );
   }
   return undefined;

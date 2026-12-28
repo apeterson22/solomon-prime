@@ -37,7 +37,7 @@ sudo dpkg -i google-chrome-stable_current_amd64.deb
 sudo apt --fix-broken install -y  # if there are dependency errors
 ```
 
-Then update your SolomonPrime config (`~/.apeterson22/solomon-prime.json`):
+Then update your SolomonPrime config (`~/.solomonprime/solomonprime.json`):
 
 ```json
 {

@@ -16,7 +16,7 @@ SolomonPrime pulls environment variables from multiple sources. The rule is **ne
 1. **Process environment** (what the Gateway process already has from the parent shell/daemon).
 2. **`.env` in the current working directory** (dotenv default; does not override).
 3. **Global `.env`** at `~/.solomonprime/.env` (aka `$SOLOMONPRIME_STATE_DIR/.env`; does not override).
-4. **Config `env` block** in `~/.apeterson22/solomon-prime.json` (applied only if missing).
+4. **Config `env` block** in `~/.solomonprime/solomonprime.json` (applied only if missing).
 5. **Optional login-shell import** (`env.shellEnv.enabled` or `SOLOMONPRIME_LOAD_SHELL_ENV=1`), applied only for missing expected keys.
 
 If the config file is missing entirely, step 4 is skipped; shell import still runs if enabled.
@@ -89,7 +89,7 @@ Both resolve from process env at activation time. SecretRef details are document
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SOLOMONPRIME_HOME`        | Override the home directory used for all internal path resolution (`~/.solomonprime/`, agent dirs, sessions, credentials). Useful when running SolomonPrime as a dedicated service user. |
 | `SOLOMONPRIME_STATE_DIR`   | Override the state directory (default `~/.solomonprime`).                                                                                                                                |
-| `SOLOMONPRIME_CONFIG_PATH` | Override the config file path (default `~/.apeterson22/solomon-prime.json`).                                                                                                             |
+| `SOLOMONPRIME_CONFIG_PATH` | Override the config file path (default `~/.solomonprime/solomonprime.json`).                                                                                                             |
 
 ## Logging
 

@@ -22,7 +22,7 @@ Run the SolomonPrime gateway in a **rootless** Podman container. Uses the same i
 ./setup-podman.sh
 ```
 
-This also creates a minimal `~solomonprime/.apeterson22/solomon-prime.json` (sets `gateway.mode="local"`) so the gateway can start without running the wizard.
+This also creates a minimal `~solomonprime/.solomonprime/solomonprime.json` (sets `gateway.mode="local"`) so the gateway can start without running the wizard.
 
 By default the container is **not** installed as a systemd service, you start it manually (see below). For a production-style setup with auto-start and restarts, install it as a systemd Quadlet user service instead:
 
@@ -78,7 +78,7 @@ To add quadlet **after** an initial setup that did not use it, re-run: `./setup-
   sudo -u solomonprime /home/solomonprime/run-solomonprime-podman.sh setup
   ```
 
-- **Config:** Only `solomonprime` and root can access `/home/solomonprime/.solomonprime`. To edit config: use the Control UI once the gateway is running, or `sudo -u solomonprime $EDITOR /home/solomonprime/.apeterson22/solomon-prime.json`.
+- **Config:** Only `solomonprime` and root can access `/home/solomonprime/.solomonprime`. To edit config: use the Control UI once the gateway is running, or `sudo -u solomonprime $EDITOR /home/solomonprime/.solomonprime/solomonprime.json`.
 
 ## Environment and config
 
@@ -98,7 +98,7 @@ To add quadlet **after** an initial setup that did not use it, re-run: `./setup-
 ## Troubleshooting
 
 - **Permission denied (EACCES) on config or auth-profiles:** The container defaults to `--userns=keep-id` and runs as the same uid/gid as the host user running the script. Ensure your host `SOLOMONPRIME_CONFIG_DIR` and `SOLOMONPRIME_WORKSPACE_DIR` are owned by that user.
-- **Gateway start blocked (missing `gateway.mode=local`):** Ensure `~solomonprime/.apeterson22/solomon-prime.json` exists and sets `gateway.mode="local"`. `setup-podman.sh` creates this file if missing.
+- **Gateway start blocked (missing `gateway.mode=local`):** Ensure `~solomonprime/.solomonprime/solomonprime.json` exists and sets `gateway.mode="local"`. `setup-podman.sh` creates this file if missing.
 - **Rootless Podman fails for user solomonprime:** Check `/etc/subuid` and `/etc/subgid` contain a line for `solomonprime` (e.g. `solomonprime:100000:65536`). Add it if missing and restart.
 - **Container name in use:** The launch script uses `podman run --replace`, so the existing container is replaced when you start again. To clean up manually: `podman rm -f solomonprime`.
 - **Script not found when running as solomonprime:** Ensure `setup-podman.sh` was run so that `run-solomonprime-podman.sh` is copied to solomonprime’s home (e.g. `/home/solomonprime/run-solomonprime-podman.sh`).

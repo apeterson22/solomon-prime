@@ -30,7 +30,7 @@ Use `session.dmScope` to control how **direct messages** are grouped:
 **The fix:** Set `dmScope` to isolate sessions per user:
 
 ```json5
-// ~/.apeterson22/solomon-prime.json
+// ~/.solomonprime/solomonprime.json
 {
   session: {
     // Secure DM mode: isolate DM context per channel + sender.
@@ -246,7 +246,7 @@ Runtime override (owner only):
 ## Configuration (optional rename example)
 
 ```json5
-// ~/.apeterson22/solomon-prime.json
+// ~/.solomonprime/solomonprime.json
 {
   session: {
     scope: "per-sender", // keep group keys separate
