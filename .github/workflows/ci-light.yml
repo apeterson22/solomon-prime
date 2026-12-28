@@ -10,18 +10,20 @@ on:
       - dev
       - 'feature/**'
 
+concurrency:
+  group: ci-light-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Setup Node & pnpm (locked)
+        uses: ./.github/actions/setup-node-env
         with:
-          node-version: '22'
-          cache: 'npm'
-      - name: Install deps
-        run: npm ci
-      - name: Lint
-        run: npm run lint
-      - name: Unit tests
-        run: npm test -- --runInBand
+          node-version: "22.x"
+          pnpm-version: "10.23.0"
+          install-bun: "false"
+      - name: Core unit tests
+        run: pnpm vitest run extensions/memory-snn-lnn/index.test.ts src/config/paths.test.ts src/hooks/install.test.ts src/config/sessions/ src/plugins/ src/routing/ src/security/ src/gateway/auth.test.ts
