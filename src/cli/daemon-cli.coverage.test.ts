@@ -97,15 +97,15 @@ describe("daemon-cli coverage", () => {
 
   beforeEach(() => {
     envSnapshot = captureEnv([
-      "OPENCLAW_STATE_DIR",
-      "OPENCLAW_CONFIG_PATH",
-      "OPENCLAW_GATEWAY_PORT",
-      "OPENCLAW_PROFILE",
+      "SOLOMONPRIME_STATE_DIR",
+      "SOLOMONPRIME_CONFIG_PATH",
+      "SOLOMONPRIME_GATEWAY_PORT",
+      "SOLOMONPRIME_PROFILE",
     ]);
-    process.env.OPENCLAW_STATE_DIR = "/tmp/openclaw-cli-state";
-    process.env.OPENCLAW_CONFIG_PATH = "/tmp/openclaw-cli-state/openclaw.json";
-    delete process.env.OPENCLAW_GATEWAY_PORT;
-    delete process.env.OPENCLAW_PROFILE;
+    process.env.SOLOMONPRIME_STATE_DIR = "/tmp/solomonprime-cli-state";
+    process.env.SOLOMONPRIME_CONFIG_PATH = "/tmp/solomonprime-cli-state/solomonprime.json";
+    delete process.env.SOLOMONPRIME_GATEWAY_PORT;
+    delete process.env.SOLOMONPRIME_PROFILE;
     serviceReadCommand.mockResolvedValue(null);
   });
 
@@ -133,12 +133,12 @@ describe("daemon-cli coverage", () => {
     serviceReadCommand.mockResolvedValueOnce({
       programArguments: ["/bin/node", "cli", "gateway", "--port", "19001"],
       environment: {
-        OPENCLAW_PROFILE: "dev",
-        OPENCLAW_STATE_DIR: "/tmp/openclaw-daemon-state",
-        OPENCLAW_CONFIG_PATH: "/tmp/openclaw-daemon-state/openclaw.json",
-        OPENCLAW_GATEWAY_PORT: "19001",
+        SOLOMONPRIME_PROFILE: "dev",
+        SOLOMONPRIME_STATE_DIR: "/tmp/solomonprime-daemon-state",
+        SOLOMONPRIME_CONFIG_PATH: "/tmp/solomonprime-daemon-state/solomonprime.json",
+        SOLOMONPRIME_GATEWAY_PORT: "19001",
       },
-      sourcePath: "/tmp/ai.openclaw.gateway.plist",
+      sourcePath: "/tmp/com.solomonprime.gateway.plist",
     });
 
     await runDaemonCommand(["daemon", "status", "--json"]);

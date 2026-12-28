@@ -1,4 +1,4 @@
-import type { MSTeamsConfig } from "openclaw/plugin-sdk";
+import type { MSTeamsConfig } from "solomonprime/plugin-sdk";
 
 export type MSTeamsCredentials = {
   appId: string;

@@ -1,10 +1,10 @@
 {
-  "name": "@openclaw/telegram",
+  "name": "@solomonprime/telegram",
   "version": "2026.2.26",
   "private": true,
-  "description": "OpenClaw Telegram channel plugin",
+  "description": "SolomonPrime Telegram channel plugin",
   "type": "module",
-  "openclaw": {
+  "solomonprime": {
     "extensions": [
       "./index.ts"
     ]

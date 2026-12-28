@@ -1,6 +1,6 @@
 # SolomonPrime — Enterprise AI Gateway
 
-SolomonPrime is a production-hardened fork of [OpenClaw](https://github.com/openclaw/openclaw) with enterprise-grade enhancements for security, observability, model management, and cross-provider session portability.
+SolomonPrime is a production-hardened fork of [SolomonPrime](https://github.com/apeterson22/solomon-prime) with enterprise-grade enhancements for security, observability, model management, and cross-provider session portability.
 
 ## What's Included
 
@@ -13,7 +13,7 @@ SolomonPrime is a production-hardened fork of [OpenClaw](https://github.com/open
 | **Model Quota Tracking** | Track token usage, costs, and health across 14+ models with auto-failover | `tools/model-quota/` |
 | **AegisQR Integration** | Encrypted, signed capsule format for secure model artifact distribution | `docs/integration/aegisqr-integration-plan.md` |
 | **Security Guidance** | Hermes plugin that warns on dangerous file-write patterns | Hermes bundled plugin |
-| **Langfuse Tracing** | OpenClaw plugin for LLM observability via Langfuse | `extensions/langfuse-tracer/` |
+| **Langfuse Tracing** | SolomonPrime plugin for LLM observability via Langfuse | `extensions/langfuse-tracer/` |
 
 ### Model Ecosystem
 
@@ -47,7 +47,7 @@ cp .env.example .env
 # Edit .env with your API keys
 
 # Start gateway
-pnpm openclaw gateway start
+pnpm solomonprime gateway start
 ```
 
 ## Architecture
@@ -91,7 +91,7 @@ pnpm openclaw gateway start
 
 ```bash
 # List all available models
-openclaw models list
+solomonprime models list
 
 # Check model health
 python3 tools/model-quota/model_quota.py status
@@ -110,13 +110,13 @@ python3 tools/model-quota/regenerate_models.py
 python3 extensions/memory-snn-lnn/model/server.py
 
 # Or via CLI
-pnpm openclaw snn-lnn serve --port 5001
+pnpm solomonprime snn-lnn serve --port 5001
 
 # Optimize text
-pnpm openclaw snn-lnn optimize --text "Long text to summarize..." --mode summarize
+pnpm solomonprime snn-lnn optimize --text "Long text to summarize..." --mode summarize
 
 # Check service status
-pnpm openclaw snn-lnn status
+pnpm solomonprime snn-lnn status
 ```
 
 ## AegisQR Secure Distribution
@@ -136,7 +136,7 @@ sha256sum model.aqr rebuilt.aqr
 
 ## Configuration
 
-Key environment variables in `~/.openclaw/.env`:
+Key environment variables in `~/.solomonprime/.env`:
 
 ```bash
 # OpenRouter (12 free models)

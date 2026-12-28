@@ -1,23 +1,23 @@
 ---
-summary: "CLI reference for `openclaw config` (get/set/unset config values)"
+summary: "CLI reference for `solomonprime config` (get/set/unset config values)"
 read_when:
   - You want to read or edit config non-interactively
 title: "config"
 ---
 
-# `openclaw config`
+# `solomonprime config`
 
 Config helpers: get/set/unset values by path. Run without a subcommand to open
-the configure wizard (same as `openclaw configure`).
+the configure wizard (same as `solomonprime configure`).
 
 ## Examples
 
 ```bash
-openclaw config get browser.executablePath
-openclaw config set browser.executablePath "/usr/bin/google-chrome"
-openclaw config set agents.defaults.heartbeat.every "2h"
-openclaw config set agents.list[0].tools.exec.node "node-id-or-name"
-openclaw config unset tools.web.search.apiKey
+solomonprime config get browser.executablePath
+solomonprime config set browser.executablePath "/usr/bin/google-chrome"
+solomonprime config set agents.defaults.heartbeat.every "2h"
+solomonprime config set agents.list[0].tools.exec.node "node-id-or-name"
+solomonprime config unset tools.web.search.apiKey
 ```
 
 ## Paths
@@ -25,15 +25,15 @@ openclaw config unset tools.web.search.apiKey
 Paths use dot or bracket notation:
 
 ```bash
-openclaw config get agents.defaults.workspace
-openclaw config get agents.list[0].id
+solomonprime config get agents.defaults.workspace
+solomonprime config get agents.list[0].id
 ```
 
 Use the agent list index to target a specific agent:
 
 ```bash
-openclaw config get agents.list
-openclaw config set agents.list[1].tools.exec.node "node-id-or-name"
+solomonprime config get agents.list
+solomonprime config set agents.list[1].tools.exec.node "node-id-or-name"
 ```
 
 ## Values
@@ -42,9 +42,9 @@ Values are parsed as JSON5 when possible; otherwise they are treated as strings.
 Use `--strict-json` to require JSON5 parsing. `--json` remains supported as a legacy alias.
 
 ```bash
-openclaw config set agents.defaults.heartbeat.every "0m"
-openclaw config set gateway.port 19001 --strict-json
-openclaw config set channels.whatsapp.groups '["*"]' --strict-json
+solomonprime config set agents.defaults.heartbeat.every "0m"
+solomonprime config set gateway.port 19001 --strict-json
+solomonprime config set channels.whatsapp.groups '["*"]' --strict-json
 ```
 
 Restart the gateway after edits.

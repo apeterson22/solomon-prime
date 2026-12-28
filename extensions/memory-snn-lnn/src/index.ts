@@ -54,5 +54,5 @@ export class MemorySNNLNNExtension {
   }
 }
 
-// Export for use in OpenClaw
+// Export for use in SolomonPrime
 export default MemorySNNLNNExtension;

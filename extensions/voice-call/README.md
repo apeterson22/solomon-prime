@@ -1,6 +1,6 @@
-# @openclaw/voice-call
+# @solomonprime/voice-call
 
-Official Voice Call plugin for **OpenClaw**.
+Official Voice Call plugin for **SolomonPrime**.
 
 Providers:
 
@@ -9,15 +9,15 @@ Providers:
 - **Plivo** (Voice API + XML transfer + GetInput speech)
 - **Mock** (dev/no network)
 
-Docs: `https://docs.openclaw.ai/plugins/voice-call`
-Plugin system: `https://docs.openclaw.ai/plugin`
+Docs: `https://docs.solomonprime.local/plugins/voice-call`
+Plugin system: `https://docs.solomonprime.local/plugin`
 
 ## Install (local dev)
 
-### Option A: install via OpenClaw (recommended)
+### Option A: install via SolomonPrime (recommended)
 
 ```bash
-openclaw plugins install @openclaw/voice-call
+solomonprime plugins install @solomonprime/voice-call
 ```
 
 Restart the Gateway afterwards.
@@ -25,9 +25,9 @@ Restart the Gateway afterwards.
 ### Option B: copy into your global extensions folder (dev)
 
 ```bash
-mkdir -p ~/.openclaw/extensions
-cp -R extensions/voice-call ~/.openclaw/extensions/voice-call
-cd ~/.openclaw/extensions/voice-call && pnpm install
+mkdir -p ~/.solomonprime/extensions
+cp -R extensions/voice-call ~/.solomonprime/extensions/voice-call
+cd ~/.solomonprime/extensions/voice-call && pnpm install
 ```
 
 ## Config
@@ -143,13 +143,13 @@ Notes:
 ## CLI
 
 ```bash
-openclaw voicecall call --to "+15555550123" --message "Hello from OpenClaw"
-openclaw voicecall continue --call-id <id> --message "Any questions?"
-openclaw voicecall speak --call-id <id> --message "One moment"
-openclaw voicecall end --call-id <id>
-openclaw voicecall status --call-id <id>
-openclaw voicecall tail
-openclaw voicecall expose --mode funnel
+solomonprime voicecall call --to "+15555550123" --message "Hello from SolomonPrime"
+solomonprime voicecall continue --call-id <id> --message "Any questions?"
+solomonprime voicecall speak --call-id <id> --message "One moment"
+solomonprime voicecall end --call-id <id>
+solomonprime voicecall status --call-id <id>
+solomonprime voicecall tail
+solomonprime voicecall expose --mode funnel
 ```
 
 ## Tool

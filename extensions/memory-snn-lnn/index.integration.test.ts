@@ -74,7 +74,7 @@ describe("SNN-LNN Model Service Integration", () => {
       const text =
         "The quick brown fox jumps over the lazy dog. Machine learning is a subset of artificial intelligence. " +
         "Deep learning uses neural networks with many layers. Python is a popular programming language. " +
-        "OpenClaw is an open-source AI gateway framework.";
+        "SolomonPrime is an open-source AI gateway framework.";
       const result = await post("/optimize", { text, mode: "summarize" });
       expect(result.summary).toBeDefined();
       expect(typeof result.summary).toBe("string");
@@ -141,7 +141,7 @@ describe("SNN-LNN Model Service Integration", () => {
   serviceUp("full mode", () => {
     it("should return all optimization results", async () => {
       const text =
-        "OpenClaw is an AI gateway that connects multiple messaging channels. " +
+        "SolomonPrime is an AI gateway that connects multiple messaging channels. " +
         "It supports Telegram, Discord, Slack, and Signal. " +
         "We decided to use TypeScript for the entire codebase. " +
         "The memory system uses vector search with SQLite. " +

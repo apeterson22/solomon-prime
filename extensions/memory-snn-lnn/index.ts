@@ -1,5 +1,5 @@
 /**
- * OpenClaw Memory (SNN-LNN Hybrid) Plugin
+ * SolomonPrime Memory (SNN-LNN Hybrid) Plugin
  *
  * Memory optimization using Spiking Neural Networks (SNN) for temporal
  * pattern detection and Liquid Neural Networks (LNN) for adaptive
@@ -17,7 +17,7 @@
  */
 
 import { Type } from "@sinclair/typebox";
-import type { OpenClawPluginApi } from "openclaw/plugin-sdk";
+import type { SolomonPrimePluginApi } from "solomonprime/plugin-sdk";
 import { type SNNLNNConfig, snnLnnConfigSchema } from "./config.js";
 
 // ---------------------------------------------------------------------------
@@ -65,7 +65,7 @@ const memorySnnLnnPlugin = {
   kind: "memory" as const,
   configSchema: snnLnnConfigSchema,
 
-  register(api: OpenClawPluginApi) {
+  register(api: SolomonPrimePluginApi) {
     const cfg = snnLnnConfigSchema.parse(api.pluginConfig);
     api.logger.info?.(
       `memory-snn-lnn: plugin registered (endpoint: ${cfg.modelEndpoint}, mode: ${cfg.optimizationMode})`,

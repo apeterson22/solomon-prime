@@ -1,5 +1,5 @@
 import Foundation
-import OpenClawKit
+import SolomonPrimeKit
 
 @MainActor
 final class NodeCapabilityRouter {

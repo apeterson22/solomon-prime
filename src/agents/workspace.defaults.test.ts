@@ -7,13 +7,13 @@ afterEach(() => {
 });
 
 describe("DEFAULT_AGENT_WORKSPACE_DIR", () => {
-  it("uses OPENCLAW_HOME when resolving the default workspace dir", () => {
-    const home = path.join(path.sep, "srv", "openclaw-home");
-    vi.stubEnv("OPENCLAW_HOME", home);
+  it("uses SOLOMONPRIME_HOME when resolving the default workspace dir", () => {
+    const home = path.join(path.sep, "srv", "solomonprime-home");
+    vi.stubEnv("SOLOMONPRIME_HOME", home);
     vi.stubEnv("HOME", path.join(path.sep, "home", "other"));
 
     expect(resolveDefaultAgentWorkspaceDir()).toBe(
-      path.join(path.resolve(home), ".openclaw", "workspace"),
+      path.join(path.resolve(home), ".solomonprime", "workspace"),
     );
   });
 });

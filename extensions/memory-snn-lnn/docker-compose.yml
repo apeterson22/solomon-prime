@@ -5,7 +5,7 @@
 #   docker compose up -d
 #
 # The SNN-LNN model server runs on port 5001.
-# Configure OpenClaw to use: http://snn-lnn:5001
+# Configure SolomonPrime to use: http://snn-lnn:5001
 
 version: "3.8"
 
@@ -41,11 +41,11 @@ services:
     #           count: 1
     #           capabilities: [gpu]
 
-  # Optional: OpenClaw gateway with SNN-LNN enabled
+  # Optional: SolomonPrime gateway with SNN-LNN enabled
   # Uncomment and configure as needed:
-  # openclaw:
-  #   image: openclaw/openclaw:latest
-  #   container_name: openclaw-gateway
+  # solomonprime:
+  #   image: apeterson22/solomon-prime:latest
+  #   container_name: solomonprime-gateway
   #   ports:
   #     - "18789:18789"
   #   environment:

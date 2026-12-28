@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Dynamic routing update + provider discovery.
 
-- Pulls provider usage/limits via `openclaw status --usage --json`
+- Pulls provider usage/limits via `solomonprime status --usage --json`
 - Stores limits + available models for providers with keys
 - Writes dynamic routing preferences for local-first + Gemini primary
 - Enables OpenAI GPT-5.2 *only* as fallback for non-coding tasks when Gemini is capped
@@ -9,7 +9,7 @@
 import json, os, subprocess, time
 from pathlib import Path
 
-DYNAMIC_PATH = Path('/home/aaron/.openclaw/workspace/config/llm-routing-dynamic.json')
+DYNAMIC_PATH = Path('/home/aaron/.solomonprime/workspace/config/llm-routing-dynamic.json')
 
 # Google limits from user screenshots
 GOOGLE_LIMITS = {
@@ -69,9 +69,9 @@ def _near_cap(model_id, usage):
 
 
 def main():
-    p = subprocess.run(['openclaw','status','--usage','--json'], text=True, capture_output=True)
+    p = subprocess.run(['solomonprime','status','--usage','--json'], text=True, capture_output=True)
     if p.returncode != 0:
-        raise SystemExit(p.stderr.strip() or 'openclaw status failed')
+        raise SystemExit(p.stderr.strip() or 'solomonprime status failed')
     data = json.loads(p.stdout)
     usage_root = data.get('usage') or data.get('providerUsage') or {}
 

@@ -1,0 +1,26 @@
+# SolomonPrime gateway — Podman Quadlet (rootless)
+# Installed by setup-podman.sh into solomonprime's ~/.config/containers/systemd/
+# {{SOLOMONPRIME_HOME}} is replaced at install time.
+
+[Unit]
+Description=SolomonPrime gateway (rootless Podman)
+
+[Container]
+Image=solomonprime:local
+ContainerName=solomonprime
+UserNS=keep-id
+Volume={{SOLOMONPRIME_HOME}}/.solomonprime:/home/node/.solomonprime
+EnvironmentFile={{SOLOMONPRIME_HOME}}/.solomonprime/.env
+Environment=HOME=/home/node
+Environment=TERM=xterm-256color
+PublishPort=18789:18789
+PublishPort=18790:18790
+Pull=never
+Exec=node dist/index.js gateway --bind lan --port 18789
+
+[Service]
+TimeoutStartSec=300
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

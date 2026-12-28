@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { ReplyPayload } from "../../auto-reply/types.js";
-import type { OpenClawConfig } from "../../config/config.js";
+import type { SolomonPrimeConfig } from "../../config/config.js";
 import { resolveStateDir } from "../../config/paths.js";
 import { generateSecureUuid } from "../secure-random.js";
 import type { OutboundChannel } from "./targets.js";
@@ -259,7 +259,7 @@ function normalizeLegacyQueuedDeliveryEntry(entry: QueuedDelivery): {
 
 export type DeliverFn = (
   params: {
-    cfg: OpenClawConfig;
+    cfg: SolomonPrimeConfig;
   } & QueuedDeliveryParams & {
       skipQueue?: boolean;
     },
@@ -278,7 +278,7 @@ export interface RecoveryLogger {
 export async function recoverPendingDeliveries(opts: {
   deliver: DeliverFn;
   log: RecoveryLogger;
-  cfg: OpenClawConfig;
+  cfg: SolomonPrimeConfig;
   stateDir?: string;
   /** Maximum wall-clock time for recovery in ms. Remaining entries are deferred to next restart. Default: 60 000. */
   maxRecoveryMs?: number;

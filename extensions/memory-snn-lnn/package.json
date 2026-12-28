@@ -1,13 +1,13 @@
 {
-  "name": "@openclaw/memory-snn-lnn",
+  "name": "@solomonprime/memory-snn-lnn",
   "version": "0.1.0",
   "private": true,
-  "description": "SNN-LNN hybrid memory optimization plugin for OpenClaw",
+  "description": "SNN-LNN hybrid memory optimization plugin for SolomonPrime",
   "type": "module",
   "peerDependencies": {
-    "openclaw": ">=2026.1.26"
+    "solomonprime": "workspace:*"
   },
-  "openclaw": {
+  "solomonprime": {
     "extensions": [
       "./index.ts"
     ]

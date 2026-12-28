@@ -23,15 +23,15 @@ describe("config irc", () => {
       channels: {
         irc: {
           host: "irc.libera.chat",
-          nick: "openclaw-bot",
-          channels: ["#openclaw"],
+          nick: "solomonprime-bot",
+          channels: ["#solomonprime"],
         },
       },
     });
 
     const config = expectValidConfig(res);
     expect(config.channels?.irc?.host).toBe("irc.libera.chat");
-    expect(config.channels?.irc?.nick).toBe("openclaw-bot");
+    expect(config.channels?.irc?.nick).toBe("solomonprime-bot");
   });
 
   it('rejects irc.dmPolicy="open" without allowFrom "*"', () => {

@@ -420,7 +420,7 @@ describe("channels command", () => {
     });
     expect(lines.join("\n")).toMatch(/Warnings:/);
     expect(lines.join("\n")).toMatch(/Message Content Intent is disabled/i);
-    expect(lines.join("\n")).toMatch(/Run: (?:openclaw|openclaw)( --profile isolated)? doctor/);
+    expect(lines.join("\n")).toMatch(/Run: (?:solomonprime|solomonprime)( --profile isolated)? doctor/);
   });
 
   it("surfaces Discord permission audit issues in channels status output", () => {
@@ -475,12 +475,12 @@ describe("channels command", () => {
             accountId: "default",
             enabled: true,
             configured: true,
-            probe: { ok: true, bot: { username: "openclaw_bot" } },
+            probe: { ok: true, bot: { username: "solomonprime_bot" } },
           },
         ],
       },
     });
-    expect(lines.join("\n")).toMatch(/bot:@openclaw_bot/);
+    expect(lines.join("\n")).toMatch(/bot:@solomonprime_bot/);
   });
 
   it("surfaces Telegram group membership audit issues in channels status output", () => {

@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-  namespace = "ai.openclaw.android.benchmark"
+  namespace = "com.solomonprime.android.benchmark"
   compileSdk = 36
 
   defaultConfig {
