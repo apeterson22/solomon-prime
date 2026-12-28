@@ -253,7 +253,8 @@
       "grammy": "1.40.1",
       "@clack/prompts": "1.0.1",
       "@clack/core": "1.0.1",
-      "discord-api-types": "0.38.37"
+      "discord-api-types": "0.38.37",
+      "oxlint": "1.50.0"
     },
     "onlyBuiltDependencies": [
       "@lydell/node-pty",

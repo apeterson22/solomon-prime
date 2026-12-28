@@ -1,6 +1,8 @@
 # vcore_add.py (serverless)
 import argparse
+
 import chromadb
+
 
 def main():
     parser = argparse.ArgumentParser(description="Add entry to Serverless VectorCore Memory")

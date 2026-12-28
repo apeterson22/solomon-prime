@@ -53,7 +53,8 @@ jobs:
           docker build -t solomonprime-dockerfile-smoke:local -f Dockerfile .
           docker run --rm --entrypoint sh solomonprime-dockerfile-smoke:local -lc 'which solomonprime && solomonprime --version'
 
-      - name: Run installer docker tests
+      - name: Run installer docker tests (published npm package only)
+        if: vars.SOLOMONPRIME_NPM_PUBLISHED == 'true'
         env:
           CLAWDBOT_INSTALL_URL: https://solomonprime.local/install.sh
           CLAWDBOT_INSTALL_CLI_URL: https://solomonprime.local/install-cli.sh
