@@ -19,12 +19,14 @@ gateway:
     allowTailscale: true
 
   tls:
-    # Enable TLS for direct LAN / custom-host connections; auto-generates a local
-    # self-signed RSA-2048 cert + SHA-256 fingerprint under $SOLOMONPRIME_STATE_DIR/gateway/tls/
+    # Enable TLS for direct non-Tailscale LAN / custom-host connections; auto-generates a local
+    # self-signed RSA-2048 cert + SHA-256 fingerprint under $SOLOMONPRIME_STATE_DIR/gateway/tls/.
+    # Set caPath to enable mTLS client-certificate verification alongside Ed25519 device pairing.
     enabled: false
     autoGenerate: true
     certPath: "${SOLOMONPRIME_GATEWAY_TLS_CERT_PATH:-~/.local/state/solomonprime/gateway/tls/gateway-cert.pem}"
     keyPath: "${SOLOMONPRIME_GATEWAY_TLS_KEY_PATH:-~/.local/state/solomonprime/gateway/tls/gateway-key.pem}"
+    caPath: "${SOLOMONPRIME_GATEWAY_TLS_CA_PATH:-~/.local/state/solomonprime/gateway/tls/ca.pem}"
 
   tailscale:
     # Modes: off | serve (tailnet HTTPS, loopback gateway) | funnel (public HTTPS, password required)

@@ -48,11 +48,11 @@ pnpm solomonprime gateway
 
 SolomonPrime uses **Gateway-owned device and node pairing** with Ed25519 device identities, explicit network transport controls, and mandatory **Admin Approval** before any new device is trusted. Pending pairing requests automatically expire after **5 minutes**.
 
-### Step 1: Choose Network Transport (Tailscale or Private LAN)
+### Step 1: Choose Network Transport (Tailscale or Non-Tailscale Private LAN + mTLS)
 
-Pick one of the implemented gateway transport modes:
+SolomonPrime supports **both** tailnet-managed transport and **non-Tailscale local LAN** transport with mutual TLS (mTLS) client certificates:
 
-1. **Tailscale Serve (Recommended for PCs, laptops, and phones):**
+1. **Tailscale Serve (Tailnet HTTPS over loopback):**
    Keep the gateway bound strictly to loopback (`127.0.0.1`) while Tailscale terminates HTTPS on your tailnet (`wss://<your-host>.<your-tailnet>.ts.net`):
 
    ```bash
@@ -65,23 +65,33 @@ Pick one of the implemented gateway transport modes:
 2. **Direct Tailnet Bind (no Serve/Funnel):**
    Set `gateway.bind: "tailnet"` and `gateway.auth.mode: "token"`. Clients connect to `ws://<tailscale-ip>:18789` (or `wss://` when gateway TLS is enabled).
 
-3. **Private LAN with Gateway TLS (cert + SHA-256 fingerprint pinning):**
-   Set `gateway.bind: "lan"` and `gateway.tls.enabled: true`. On startup (`src/infra/tls/gateway.ts`), SolomonPrime loads or auto-generates a local self-signed RSA-2048 certificate and `0600` private key under `$SOLOMONPRIME_STATE_DIR/gateway/tls/` (`gateway-cert.pem`, `gateway-key.pem`) and computes its SHA-256 fingerprint for client pinning.
+3. **Non-Tailscale Private LAN with Gateway TLS & mTLS Client Certificates:**
+   For fully offline / non-Tailscale LAN environments, bind to your private LAN interface (`gateway.bind: "lan"`), enable TLS (`gateway.tls.enabled: true`), and configure a local private CA bundle (`gateway.tls.caPath`) for **mTLS client certificate verification** alongside Ed25519 device identity and Admin Approval:
+   - On startup (`src/infra/tls/gateway.ts`), SolomonPrime loads your local server cert/key (`0600` under `$SOLOMONPRIME_STATE_DIR/gateway/tls/`), loads `caPath` to verify trusted client certificates, and computes the server certificate's SHA-256 fingerprint for client pinning.
+   - Keep all private CA keys, client certs, and device private keys strictly outside Git in `$SOLOMONPRIME_STATE_DIR/gateway/tls/` (`0600` permissions).
 
 > **Security note:** Avoid `tailscale funnel` for device/node onboarding; Funnel exposes a public internet endpoint and refuses to start unless `gateway.auth.mode: "password"` is configured.
 
-### Step 2: Configure Auth Token & Enroll the Device
+### Step 2: Enrollment Modes (Short-Lived QR/Token OR Direct LAN + mTLS)
 
-Ensure `SOLOMONPRIME_GATEWAY_TOKEN` (generated with `openssl rand -hex 32`) is set in your gateway's local `.env.local` or `$SOLOMONPRIME_STATE_DIR/.env`. Every connecting client automatically generates a local Ed25519 device identity keypair (`src/infra/device-identity.ts`, `DeviceIdentityStore.kt`, `DeviceIdentity.swift`) and submits a signed pairing request on first connect.
+Ensure `SOLOMONPRIME_GATEWAY_TOKEN` (generated with `openssl rand -hex 32`) is set in your gateway's local `.env.local` or `$SOLOMONPRIME_STATE_DIR/.env`. Every connecting client automatically generates a local Ed25519 device identity keypair (`src/infra/device-identity.ts`, `DeviceIdentityStore.kt`, `DeviceIdentity.swift`), signs the `connect.challenge` nonce, and submits a pending pairing request (auto-expires after **5 minutes**).
 
-#### Option A: Adding a Trusted PC or Laptop (Linux / macOS / Windows)
+#### Option A: Short-Lived QR / Token Enrollment (Phones, Tablets & Air-Gapped Transfer)
 
-Use the built-in headless node host CLI (`src/cli/node-cli/register.ts`):
+Use the bundled `device-pair` plugin (`extensions/device-pair/`) — and for encrypted/signed air-gapped handoffs, the AegisQR capsule workflow (`docs/integration/aegisqr-integration-plan.md`):
+
+1. Enable `plugins.entries.device-pair.enabled: true` (and optionally set `plugins.entries.device-pair.config.publicUrl` to your `wss://` gateway URL if not auto-detected from Tailscale Serve or LAN bind).
+2. From an authorized operator channel, run `/pair` to generate a short-lived QR code and base64url setup payload (`{ url, token | password }`).
+3. On your phone (iOS `apps/ios` or Android `apps/android`), open **Settings → Gateway**, scan the QR code or paste the setup token, verify the gateway TLS SHA-256 fingerprint if using local LAN TLS, and tap **Connect**.
+
+#### Option B: Local LAN / Tailnet Trusted PC or Laptop (Identity + mTLS + Headless Node Host)
+
+Use the built-in headless node host CLI (`src/cli/node-cli/register.ts`) over either Tailscale or non-Tailscale LAN TLS/mTLS:
 
 ```bash
-# Test in the foreground first (use --tls and --tls-fingerprint <sha256> when TLS is enabled)
+# Test in the foreground first (pin the gateway TLS SHA-256 fingerprint; supply client cert/key if mTLS is enforced)
 solomonprime node run \
-  --host <gateway-tailscale-or-lan-host> \
+  --host <gateway-lan-or-tailscale-host> \
   --port 18789 \
   --tls \
   --tls-fingerprint <gateway-cert-sha256> \
@@ -89,7 +99,7 @@ solomonprime node run \
 
 # Once verified, install as a persistent background service (systemd / launchd / schtasks)
 solomonprime node install \
-  --host <gateway-tailscale-or-lan-host> \
+  --host <gateway-lan-or-tailscale-host> \
   --port 18789 \
   --tls \
   --tls-fingerprint <gateway-cert-sha256> \
@@ -98,14 +108,6 @@ solomonprime node install \
 # Check daemon status
 solomonprime node status
 ```
-
-#### Option B: Adding a Trusted Phone or Tablet (iOS / Android)
-
-Use the bundled `device-pair` plugin (`extensions/device-pair/`):
-
-1. Enable `plugins.entries.device-pair.enabled: true` (and optionally set `plugins.entries.device-pair.config.publicUrl` to your `wss://` gateway URL if not auto-detected from Tailscale Serve or LAN bind).
-2. From an authorized operator channel, run `/pair` to generate a QR code and base64url setup code containing `{ url, token | password }`.
-3. On your phone (iOS `apps/ios` or Android `apps/android`), open **Settings → Gateway**, scan the QR code or paste the setup code, verify the gateway TLS fingerprint if using self-signed LAN TLS, and tap **Connect**.
 
 ### Step 3: Admin Approval (Required)
 
@@ -144,7 +146,12 @@ solomonprime devices revoke --device <deviceId> --role node
 solomonprime devices remove <deviceId>
 ```
 
-For full references, see [`docs/gateway/pairing.md`](docs/gateway/pairing.md), [`docs/cli/devices.md`](docs/cli/devices.md), and [`docs/gateway/tailscale.md`](docs/gateway/tailscale.md).
+For full references, see [`docs/concepts/architecture.md`](docs/concepts/architecture.md), [`docs/gateway/pairing.md`](docs/gateway/pairing.md), [`docs/cli/devices.md`](docs/cli/devices.md), and [`docs/gateway/tailscale.md`](docs/gateway/tailscale.md).
+
+## Real-Time Media & Avatar GPU Scheduling Policy
+
+- Pin real-time avatar rendering and lip-sync workloads to **always-on dedicated controller/workstation GPUs** (e.g., dedicated 8 GB controller-class or 4 GB workstation-class GPUs configured via host-scoped `GpuAttributionTracker`).
+- Do **not** prioritize intermittent/burst compute GPUs (which are only available in short windows) for continuous real-time avatar or lip-sync queues.
 
 ---
 
