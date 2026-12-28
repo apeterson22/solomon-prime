@@ -314,8 +314,31 @@ export function renderChat(props: ChatProps) {
     </div>
   `;
 
+  const voiceState = !props.connected
+    ? "degraded"
+    : props.stream != null
+      ? "speaking"
+      : props.sending
+        ? "listening"
+        : "idle";
+  const voiceLabel = !props.connected
+    ? "VOICE / LINK STANDBY"
+    : props.stream != null
+      ? "FALCOR // STREAMING & TTS ACTIVE"
+      : props.sending
+        ? "SOLOMONPRIME // DISPATCHING TURN"
+        : "CHANNEL READY // LOCAL INFERENCE";
+
   return html`
-    <section class="card chat">
+    <section class="card chat sp-ticks">
+      <div class="sp-voice-bar" data-voice-state=${voiceState} style="margin-bottom: 10px;">
+        <span style="display: inline-flex; align-items: center; gap: 8px;">
+          <span class="sp-voice-bar__dot" aria-hidden="true"></span>
+          <span>${voiceLabel}</span>
+        </span>
+        <span style="color: var(--sp-text-secondary);">SESSION: ${props.sessionKey}</span>
+      </div>
+
       ${props.disabledReason ? html`<div class="callout">${props.disabledReason}</div>` : nothing}
 
       ${props.error ? html`<div class="callout danger">${props.error}</div>` : nothing}

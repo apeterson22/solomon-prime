@@ -1,0 +1,367 @@
+/* SolomonPrime Industrial Sci-Fi HUD Chrome & GPU-Budgeted Glassmorphism
+ *
+ * GPU Performance Guardrail:
+ *   backdrop-filter is strictly limited to 3 major viewport layers:
+ *     1) .topbar  2) .nav  3) .exec-approval-overlay / .sp-modal-backdrop
+ *   Always paired with -webkit-backdrop-filter and @supports fallback, and NEVER animated.
+ *   Nested telemetry cards use non-blurred translucent slate fills + specular hairlines.
+ */
+
+/* === Major Glass Layer 1: Top Chrome === */
+.topbar {
+  background: var(--sp-glass-fallback-bg);
+  border-bottom: var(--sp-border-hairline);
+  box-shadow: inset 0 -1px 0 var(--sp-steel-hairline);
+}
+
+/* === Major Glass Layer 2: Navigation Sidebar === */
+.nav {
+  background: var(--sp-glass-fallback-bg);
+  border-right: var(--sp-border-hairline);
+}
+
+/* === Major Glass Layer 3: Approval & Action Modal Backdrop === */
+.exec-approval-overlay,
+.sp-modal-backdrop {
+  background: var(--sp-glass-fallback-bg);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .topbar,
+  .nav {
+    background: var(--sp-glass-bg);
+    -webkit-backdrop-filter: blur(var(--sp-glass-blur));
+    backdrop-filter: blur(var(--sp-glass-blur));
+  }
+
+  .exec-approval-overlay,
+  .sp-modal-backdrop {
+    background: rgba(6, 11, 18, 0.72);
+    -webkit-backdrop-filter: blur(var(--sp-glass-blur));
+    backdrop-filter: blur(var(--sp-glass-blur));
+  }
+}
+
+/* === Typography Discipline: Rajdhani 600 Uppercase Headings + Tabular Mono Readouts === */
+.brand-title,
+.card-title,
+.page-title,
+.exec-approval-title,
+.sp-hud-heading {
+  font-family: var(--sp-font-heading);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--sp-text-primary);
+}
+
+.mono,
+.stat-value,
+.sp-tabular,
+.log-time,
+.account-card-id,
+.chat-tool-card__preview,
+.chat-tool-card__inline {
+  font-family: var(--sp-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* === Ultra-Thin 1.25px Geometric Stroke Icons === */
+svg {
+  stroke-width: var(--sp-icon-stroke);
+}
+
+/* === Industrial Chamfered / 2px Containers & Specular Hairlines === */
+.card,
+.stat,
+.exec-approval-card,
+.sp-modal-card,
+.sp-hud-panel {
+  position: relative;
+  border-radius: var(--sp-radius-sharp);
+  border: var(--sp-border-hairline);
+  border-top-color: var(--sp-border-top-catch);
+  background: var(--sp-slate-glass-card);
+  box-shadow: inset 0 1px 0 var(--sp-cyan-subtle);
+}
+
+.card:hover,
+.stat:hover {
+  border-color: var(--sp-cyan-hairline);
+  box-shadow:
+    inset 0 1px 0 var(--sp-border-top-catch),
+    var(--sp-glow-cyan);
+}
+
+/* === 4px-5px Corner Bracket Ticks (.sp-ticks) === */
+.sp-ticks,
+.exec-approval-card,
+.sp-modal-card {
+  position: relative;
+}
+
+.sp-ticks::before,
+.sp-ticks::after,
+.exec-approval-card::before,
+.exec-approval-card::after,
+.sp-modal-card::before,
+.sp-modal-card::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+}
+
+.sp-ticks::before,
+.exec-approval-card::before,
+.sp-modal-card::before {
+  background:
+    linear-gradient(var(--sp-cyan), var(--sp-cyan)) top left / var(--sp-tick-size) 1px no-repeat,
+    linear-gradient(var(--sp-cyan), var(--sp-cyan)) top left / 1px var(--sp-tick-size) no-repeat,
+    linear-gradient(var(--sp-cyan), var(--sp-cyan)) top right / var(--sp-tick-size) 1px no-repeat,
+    linear-gradient(var(--sp-cyan), var(--sp-cyan)) top right / 1px var(--sp-tick-size) no-repeat;
+}
+
+.sp-ticks::after,
+.exec-approval-card::after,
+.sp-modal-card::after {
+  background:
+    linear-gradient(var(--sp-cyan), var(--sp-cyan)) bottom left / var(--sp-tick-size) 1px no-repeat,
+    linear-gradient(var(--sp-cyan), var(--sp-cyan)) bottom left / 1px var(--sp-tick-size) no-repeat,
+    linear-gradient(var(--sp-cyan), var(--sp-cyan)) bottom right / var(--sp-tick-size) 1px no-repeat,
+    linear-gradient(var(--sp-cyan), var(--sp-cyan)) bottom right / 1px var(--sp-tick-size) no-repeat;
+}
+
+/* === Crisp 2px Buttons, Pills, Inputs & Active Nav Indicator === */
+.btn,
+.pill,
+.nav-item,
+.field input,
+.field textarea,
+.field select,
+.chat-tool-card,
+.chat-bubble {
+  border-radius: var(--sp-radius-sharp);
+}
+
+.btn {
+  border: var(--sp-border-hairline);
+  border-top-color: var(--sp-steel-muted);
+  background: var(--sp-slate-glass);
+  font-family: var(--sp-font-heading);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  transition:
+    border-color var(--sp-dur-fast) var(--sp-ease-mechanical),
+    background-color var(--sp-dur-fast) var(--sp-ease-mechanical),
+    color var(--sp-dur-fast) var(--sp-ease-mechanical);
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--sp-cyan);
+  background: var(--sp-slate-hover);
+  color: var(--sp-cyan);
+}
+
+.btn.primary {
+  border-color: var(--sp-cyan);
+  background: var(--sp-cyan-subtle);
+  color: var(--sp-cyan);
+}
+
+.btn.primary:hover:not(:disabled) {
+  background: var(--sp-cyan-soft);
+  color: var(--sp-text-primary);
+}
+
+.btn.danger {
+  border-color: var(--sp-status-error);
+  background: var(--sp-status-error-subtle);
+  color: var(--sp-status-error);
+}
+
+.nav-item {
+  position: relative;
+  border: 1px solid transparent;
+  transition:
+    background-color var(--sp-dur-fast) var(--sp-ease-mechanical),
+    border-color var(--sp-dur-fast) var(--sp-ease-mechanical),
+    color var(--sp-dur-fast) var(--sp-ease-mechanical);
+}
+
+.nav-item.active {
+  background: var(--sp-cyan-subtle);
+  border-color: var(--sp-cyan-hairline);
+  color: var(--sp-cyan);
+}
+
+.nav-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  background: var(--sp-cyan);
+}
+
+/* === Technical Loading Bar (Non-Blocking Double-Submit Guard) === */
+.sp-loading-bar {
+  position: relative;
+  height: 2px;
+  width: 100%;
+  overflow: hidden;
+  background: var(--sp-steel-hairline);
+}
+
+.sp-loading-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 38%;
+  background: var(--sp-cyan);
+  animation: sp-scan-progress 1.1s var(--sp-ease-mechanical) infinite;
+}
+
+/* === Modal Callouts (HTTP 4xx Amber / 5xx Crimson — Never Silent Close) === */
+.sp-modal-callout {
+  padding: 10px 12px;
+  border-radius: var(--sp-radius-sharp);
+  border: 1px solid var(--sp-steel-muted);
+  font-family: var(--sp-font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+.sp-modal-callout--warn {
+  border-color: var(--sp-status-warn);
+  background: var(--sp-status-warn-subtle);
+  color: var(--sp-status-warn);
+}
+
+.sp-modal-callout--error {
+  border-color: var(--sp-status-error);
+  background: var(--sp-status-error-subtle);
+  color: var(--sp-status-error);
+}
+
+/* === Chat Trace Drawers & TTS Voice Indicator === */
+.sp-trace-drawer {
+  border: var(--sp-border-hairline);
+  border-top-color: var(--sp-border-top-catch);
+  border-radius: var(--sp-radius-sharp);
+  background: var(--sp-obsidian);
+  margin-top: 6px;
+}
+
+.sp-trace-drawer > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  font-family: var(--sp-font-mono);
+  font-size: 11px;
+  color: var(--sp-text-secondary);
+}
+
+.sp-trace-drawer > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sp-trace-drawer[open] > summary {
+  border-bottom: var(--sp-border-hairline);
+  color: var(--sp-cyan);
+}
+
+.sp-trace-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 6px;
+  border: 1px solid var(--sp-cyan-hairline);
+  border-radius: var(--sp-radius-sharp);
+  color: var(--sp-cyan);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.sp-voice-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border: var(--sp-border-hairline);
+  border-top-color: var(--sp-border-top-catch);
+  border-radius: var(--sp-radius-sharp);
+  background: var(--sp-slate-glass);
+  font-family: var(--sp-font-mono);
+  font-size: 11px;
+}
+
+.sp-voice-bar__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--sp-status-mint);
+}
+
+.sp-voice-bar[data-voice-state="speaking"] .sp-voice-bar__dot,
+.sp-voice-bar[data-voice-state="listening"] .sp-voice-bar__dot {
+  background: var(--sp-cyan);
+}
+
+.sp-voice-bar[data-voice-state="degraded"] .sp-voice-bar__dot {
+  background: var(--sp-status-warn);
+}
+
+/* === Fleet Topology Animated Pulse Dashes === */
+.sp-topo-link--active {
+  stroke-dasharray: 6 6;
+  animation: sp-dash-flow 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-topo-link--active,
+  .sp-loading-bar::after {
+    animation: none;
+  }
+}
+
+/* === Responsive Desktop Ultrawide & Mobile Kiosk (IPS & OLED) === */
+@media (min-width: 1920px) {
+  .content {
+    max-width: 1840px;
+    margin: 0 auto;
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .btn,
+  .nav-item,
+  .field input,
+  .field select {
+    min-height: var(--sp-touch-min);
+    border-radius: var(--sp-radius-sharp);
+  }
+}
+
+:root[data-kiosk-profile="ips"] .btn,
+:root[data-kiosk-profile="ips"] .nav-item,
+:root[data-kiosk-profile="ips"] .field input,
+:root[data-kiosk-profile="ips"] .field select,
+:root[data-kiosk-profile="amoled"] .btn,
+:root[data-kiosk-profile="amoled"] .nav-item,
+:root[data-kiosk-profile="amoled"] .field input,
+:root[data-kiosk-profile="amoled"] .field select {
+  min-height: var(--sp-touch-min);
+  padding: 10px 14px;
+  border-radius: var(--sp-radius-sharp);
+}

@@ -1,0 +1,111 @@
+/* SolomonPrime Design Tokens — @tactical_cyan_hud
+ * Three-tier token hierarchy (Primitive -> Semantic -> Component) for the WebUI.
+ * Consumed across all HUD panels, charts, modals, chat traces, and mobile kiosk layouts.
+ */
+
+:root {
+  /* === Tier 1: Primitives === */
+  --sp-obsidian: #060b12;
+  --sp-obsidian-pure: #020509;
+  --sp-slate-glass: #0d1924;
+  --sp-slate-glass-elevated: rgba(13, 25, 36, 0.88);
+  --sp-slate-glass-card: rgba(13, 25, 36, 0.78);
+  --sp-slate-hover: rgba(19, 36, 52, 0.92);
+  --sp-cyan: #00e5ff;
+  --sp-cyan-soft: rgba(0, 229, 255, 0.22);
+  --sp-cyan-subtle: rgba(0, 229, 255, 0.1);
+  --sp-cyan-hairline: rgba(0, 229, 255, 0.55);
+  --sp-cyan-specular: rgba(0, 229, 255, 0.78);
+  --sp-steel-blue: #5b738c;
+  --sp-steel-muted: rgba(91, 115, 140, 0.42);
+  --sp-steel-hairline: rgba(91, 115, 140, 0.28);
+  --sp-text-primary: #e6f1ff;
+  --sp-text-secondary: #9bb2c9;
+  --sp-text-muted: #6f87a0;
+
+  /* === Tier 2: Semantic Status & Alert Ramps === */
+  --sp-status-mint: #5cc896;
+  --sp-status-mint-subtle: rgba(92, 200, 150, 0.14);
+  --sp-status-active: #00e5ff;
+  --sp-status-warn: #ffb020;
+  --sp-status-warn-subtle: rgba(255, 176, 32, 0.14);
+  --sp-status-error: #ff3b5c;
+  --sp-status-error-subtle: rgba(255, 59, 92, 0.15);
+
+  /* === Chart & Data Visualization Tokens === */
+  --sp-chart-bg: rgba(6, 11, 18, 0.9);
+  --sp-chart-grid: rgba(91, 115, 140, 0.22);
+  --sp-chart-grid-major: rgba(91, 115, 140, 0.38);
+  --sp-chart-axis: #7f98b2;
+  --sp-chart-peak: #00e5ff;
+  --sp-chart-floor: #0d1924;
+  --sp-chart-series-a: #00e5ff;
+  --sp-chart-series-b: #5cc896;
+  --sp-chart-series-c: #5b738c;
+  --sp-chart-series-alert: #ffb020;
+
+  /* === Specular Borders, Optical Grain & GPU-Safe Glass === */
+  --sp-border-hairline: 1px solid rgba(91, 115, 140, 0.34);
+  --sp-border-active: 1px solid rgba(0, 229, 255, 0.55);
+  --sp-border-top-catch: rgba(0, 229, 255, 0.36);
+  --sp-grain-opacity: 0.03;
+  --sp-grid-line: rgba(0, 229, 255, 0.045);
+  --sp-glass-blur: 12px;
+  --sp-glass-bg: rgba(6, 11, 18, 0.84);
+  --sp-glass-fallback-bg: rgba(6, 11, 18, 0.96);
+  --sp-glow-cyan: 0 0 14px rgba(0, 229, 255, 0.24);
+  --sp-focus-ring: 0 0 0 1px var(--sp-obsidian), 0 0 0 3px var(--sp-cyan);
+
+  /* === Typography === */
+  --sp-font-heading:
+    "Rajdhani", "Barlow Condensed", "DIN Condensed", "Segoe UI", system-ui, sans-serif;
+  --sp-font-mono:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --sp-font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --sp-icon-stroke: 1.25;
+
+  /* === Geometry (Industrial 2px / Chamfer — Zero Chunky Pills) === */
+  --sp-radius-sharp: 2px;
+  --sp-radius-xs: 2px;
+  --sp-radius-sm: 2px;
+  --sp-radius-md: 2px;
+  --sp-radius-lg: 2px;
+  --sp-tick-size: 5px;
+  --sp-chamfer: 8px;
+
+  /* === Motion (Critically Damped / Mechanical — Zero Elastic Bounce) === */
+  --sp-ease-damped: cubic-bezier(0.22, 1, 0.36, 1);
+  --sp-ease-mechanical: cubic-bezier(0.16, 1, 0.3, 1);
+  --sp-dur-fast: 110ms;
+  --sp-dur-normal: 180ms;
+  --sp-dur-slow: 260ms;
+
+  /* === Mobile Kiosk & OLED Burn-In Protection Tokens === */
+  --sp-touch-min: 44px;
+  --sp-oled-shift-x: 0px;
+  --sp-oled-shift-y: 0px;
+  --sp-oled-idle-dim: 1;
+}
+
+/* OLED Safe Mode (AMOLED class devices): pure deep obsidian + reduced idle cyan + pixel shift */
+:root[data-oled-safe="true"] {
+  --sp-obsidian: #000000;
+  --sp-slate-glass: #060b12;
+  --sp-slate-glass-card: rgba(6, 11, 18, 0.92);
+  --sp-slate-glass-elevated: rgba(6, 11, 18, 0.96);
+  --sp-cyan-soft: rgba(0, 229, 255, 0.12);
+  --sp-cyan-hairline: rgba(0, 229, 255, 0.32);
+  --sp-glow-cyan: none;
+  --sp-grain-opacity: 0;
+  --sp-oled-idle-dim: 0.78;
+}
+
+/* IPS Phone Kiosk Profile: high contrast + guaranteed >= 44px crisp chamfered hit areas */
+:root[data-kiosk-profile="ips"] {
+  --sp-text-primary: #f2f8ff;
+  --sp-border-top-catch: rgba(0, 229, 255, 0.52);
+}
+
+:root[data-kiosk-dim="true"] {
+  --sp-oled-idle-dim: 0.62;
+}

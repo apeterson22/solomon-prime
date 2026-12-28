@@ -68,55 +68,57 @@ export function renderToolCardSidebar(card: ToolCard, onOpenSidebar?: (content: 
     : undefined;
 
   const isShort = hasText && (card.text?.length ?? 0) <= TOOL_INLINE_THRESHOLD;
-  const showCollapsed = hasText && !isShort;
-  const showInline = hasText && isShort;
+  const isRuntimeSnapshot = card.name.toLowerCase().includes("runtime_snapshot");
   const isEmpty = !hasText;
 
   return html`
-    <div
-      class="chat-tool-card ${canClick ? "chat-tool-card--clickable" : ""}"
-      @click=${handleClick}
-      role=${canClick ? "button" : nothing}
-      tabindex=${canClick ? "0" : nothing}
-      @keydown=${
-        canClick
-          ? (e: KeyboardEvent) => {
-              if (e.key !== "Enter" && e.key !== " ") {
-                return;
-              }
-              e.preventDefault();
-              handleClick?.();
-            }
-          : nothing
-      }
-    >
-      <div class="chat-tool-card__header">
-        <div class="chat-tool-card__title">
+    <details class="sp-trace-drawer" data-tool-name=${card.name}>
+      <summary>
+        <span class="chat-tool-card__title">
           <span class="chat-tool-card__icon">${icons[display.icon]}</span>
           <span>${display.label}</span>
-        </div>
-        ${
+          ${
+            isRuntimeSnapshot
+              ? html`
+                  <span class="sp-trace-badge">SQLITE WAL SNAPSHOT</span>
+                `
+              : nothing
+          }
+        </span>
+        <span class="mono" style="font-size: 10px; color: var(--sp-text-secondary);">
+          ${isEmpty ? "OK" : isShort ? "INLINE" : "TRACE"}
+        </span>
+      </summary>
+      <div
+        class="chat-tool-card ${canClick ? "chat-tool-card--clickable" : ""}"
+        style="border: none; margin: 0; border-radius: 0;"
+        @click=${handleClick}
+        role=${canClick ? "button" : nothing}
+        tabindex=${canClick ? "0" : nothing}
+        @keydown=${
           canClick
-            ? html`<span class="chat-tool-card__action">${hasText ? "View" : ""} ${icons.check}</span>`
+            ? (e: KeyboardEvent) => {
+                if (e.key !== "Enter" && e.key !== " ") {
+                  return;
+                }
+                e.preventDefault();
+                handleClick?.();
+              }
             : nothing
         }
-        ${isEmpty && !canClick ? html`<span class="chat-tool-card__status">${icons.check}</span>` : nothing}
+      >
+        ${detail ? html`<div class="chat-tool-card__detail mono">${detail}</div>` : nothing}
+        ${
+          isEmpty
+            ? html`
+                <div class="chat-tool-card__status-text muted mono">Completed</div>
+              `
+            : isShort
+              ? html`<div class="chat-tool-card__inline mono">${card.text}</div>`
+              : html`<div class="chat-tool-card__preview mono">${getTruncatedPreview(card.text!)}</div>`
+        }
       </div>
-      ${detail ? html`<div class="chat-tool-card__detail">${detail}</div>` : nothing}
-      ${
-        isEmpty
-          ? html`
-              <div class="chat-tool-card__status-text muted">Completed</div>
-            `
-          : nothing
-      }
-      ${
-        showCollapsed
-          ? html`<div class="chat-tool-card__preview mono">${getTruncatedPreview(card.text!)}</div>`
-          : nothing
-      }
-      ${showInline ? html`<div class="chat-tool-card__inline mono">${card.text}</div>` : nothing}
-    </div>
+    </details>
   `;
 }
 
