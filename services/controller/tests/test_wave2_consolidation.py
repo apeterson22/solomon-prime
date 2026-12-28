@@ -330,3 +330,33 @@ def test_openwebui_v014_profile_keeps_unsafe_native_features_disabled() -> None:
     raw = json.dumps(snap)
     assert '"native_automations_enabled": false' in raw.lower()
     assert '"native_coding_agent_terminal": false' in raw.lower()
+
+
+def test_runtime_telemetry_cache_nonblocking_timeout_and_strict_byte_cap(tmp_path: Path) -> None:
+    import time as _time
+
+    cache = RuntimeTelemetryCache(db_path=tmp_path / "edge.db")
+    now = 1_798_435_000.0
+
+    def slow_fetcher() -> dict[str, str]:
+        _time.sleep(0.20)
+        return {"overall_health": "HEALTHY"}
+
+    t0 = _time.perf_counter()
+    res = cache.poll_all({"health": slow_fetcher}, timeout_s=0.02, now=now)
+    elapsed_ms = (_time.perf_counter() - t0) * 1000.0
+    assert res["health"]["state"] == "TIMEOUT"
+    assert elapsed_ms < 120.0, f"poll_all blocked: {elapsed_ms:.1f}ms"
+
+    huge = "X" * 4500
+    for sec in TELEMETRY_SECTIONS:
+        cache.put_snapshot(
+            sec,
+            {"overall_health": huge, "mode": huge, "note": huge, "outstanding_alerts": [huge] * 5},
+            now=now,
+        )
+    snap = cache.get_aggregated_snapshot(max_age_s=60.0, max_bytes=3200, now=now + 1.0)
+    raw = json.dumps(snap, default=str, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    assert snap.get("compacted_for_budget") is True
+    assert len(raw) <= 3200, f"exceeded 3200 bytes: got {len(raw)}"
+

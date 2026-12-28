@@ -294,27 +294,52 @@ class RuntimeTelemetryCache:
         ttl_seconds: float | None = None,
         now: float | None = None,
     ) -> dict[str, dict[str, Any]]:
-        """Concurrently refresh configured telemetry sections with bounded per-endpoint timeouts."""
+        """Concurrently refresh configured telemetry sections with non-blocking bounded timeouts."""
         valid = {k: fn for k, fn in fetchers.items() if k in ALL_TELEMETRY_SECTIONS and callable(fn)}
         if not valid:
             return {}
 
+        eff_timeout = max(0.001, float(timeout_s))
+
         def _run_one(sec: str, fn: Callable[[], Any]) -> dict[str, Any]:
             t0 = time.perf_counter()
-            try:
-                with ThreadPoolExecutor(max_workers=1) as inner:
-                    val = inner.submit(fn).result(timeout=max(0.05, float(timeout_s)))
-                dt_ms = (time.perf_counter() - t0) * 1000.0
-                st = "EMPTY" if (val == {} or val == []) else "HEALTHY"
-                return self.put_snapshot(sec, val, state=st, ttl_seconds=ttl_seconds, latency_ms=dt_ms, now=now)
-            except FuturesTimeoutError:
-                dt_ms = (time.perf_counter() - t0) * 1000.0
-                return self.put_snapshot(sec, None, state="TIMEOUT", ttl_seconds=ttl_seconds, latency_ms=dt_ms, error="poll_timeout", now=now)
-            except PermissionError as exc:
-                dt_ms = (time.perf_counter() - t0) * 1000.0
-                return self.put_snapshot(sec, None, state="DENIED", ttl_seconds=ttl_seconds, latency_ms=dt_ms, error=str(exc)[:160], now=now)
-            except Exception as exc:
-                dt_ms = (time.perf_counter() - t0) * 1000.0
+            done = threading.Event()
+            box: dict[str, Any] = {}
+
+            def _worker() -> None:
+                try:
+                    box["value"] = fn()
+                except BaseException as exc:  # noqa: BLE001
+                    box["error"] = exc
+                finally:
+                    done.set()
+
+            thread = threading.Thread(target=_worker, name=f"solomon-poll-{sec}", daemon=True)
+            thread.start()
+            finished = done.wait(timeout=eff_timeout)
+            dt_ms = (time.perf_counter() - t0) * 1000.0
+            if not finished:
+                return self.put_snapshot(
+                    sec,
+                    None,
+                    state="TIMEOUT",
+                    ttl_seconds=ttl_seconds,
+                    latency_ms=dt_ms,
+                    error="poll_timeout",
+                    now=now,
+                )
+            if "error" in box:
+                exc = box["error"]
+                if isinstance(exc, PermissionError):
+                    return self.put_snapshot(
+                        sec,
+                        None,
+                        state="DENIED",
+                        ttl_seconds=ttl_seconds,
+                        latency_ms=dt_ms,
+                        error=str(exc)[:160],
+                        now=now,
+                    )
                 return self.put_snapshot(
                     sec,
                     None,
@@ -324,12 +349,25 @@ class RuntimeTelemetryCache:
                     error=f"{type(exc).__name__}: {str(exc)[:140]}",
                     now=now,
                 )
+            val = box.get("value")
+            st = "EMPTY" if (val == {} or val == []) else "HEALTHY"
+            return self.put_snapshot(sec, val, state=st, ttl_seconds=ttl_seconds, latency_ms=dt_ms, now=now)
 
         out: dict[str, dict[str, Any]] = {}
-        with ThreadPoolExecutor(max_workers=len(valid)) as pool:
-            futs = {sec: pool.submit(_run_one, sec, fn) for sec, fn in valid.items()}
-            for sec, fut in futs.items():
-                out[sec] = fut.result()
+        threads: list[tuple[str, threading.Thread]] = []
+        results_lock = threading.Lock()
+
+        def _collect(sec: str, fn: Callable[[], Any]) -> None:
+            res = _run_one(sec, fn)
+            with results_lock:
+                out[sec] = res
+
+        for sec, fn in valid.items():
+            t = threading.Thread(target=_collect, args=(sec, fn), name=f"solomon-collect-{sec}", daemon=True)
+            t.start()
+            threads.append((sec, t))
+        for _sec, t in threads:
+            t.join()
         return out
 
     def get_aggregated_snapshot(
@@ -422,16 +460,68 @@ class RuntimeTelemetryCache:
             "sections": sec_out,
         }
 
-        # Enforce strict byte ceiling so the LLM never pays excessive tokens for runtime telemetry
-        encoded = json.dumps(agg, default=str, ensure_ascii=False, separators=(",", ":"))
-        if len(encoded.encode("utf-8")) > max_bytes:
-            for sec, entry in agg["sections"].items():
-                d = entry.get("data")
-                if isinstance(d, dict):
-                    for k in list(d.keys()):
-                        if isinstance(d[k], list) and len(d[k]) > 3:
-                            d[k] = d[k][:3]
+        # Enforce strict serialized JSON byte ceiling across both list and scalar payloads
+        def _encoded_len(obj: Any) -> int:
+            return len(json.dumps(obj, default=str, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+        def _truncate_utf8(text: str, max_chars: int) -> str:
+            if len(text) <= max_chars:
+                return text
+            if max_chars <= 3:
+                return text[:max_chars]
+            return text[: max_chars - 3] + "..."
+
+        def _shrink_value(val: Any, max_str: int, max_list: int, depth: int = 0) -> Any:
+            if isinstance(val, str):
+                return _truncate_utf8(val, max_str)
+            if isinstance(val, list):
+                if depth >= 3:
+                    return []
+                return [_shrink_value(item, max_str, max_list, depth + 1) for item in val[:max_list]]
+            if isinstance(val, dict):
+                if depth >= 3:
+                    return {}
+                return {str(k)[:48]: _shrink_value(v, max_str, max_list, depth + 1) for k, v in val.items()}
+            return val
+
+        limit = max(256, int(max_bytes))
+        if _encoded_len(agg) > limit:
             agg["compacted_for_budget"] = True
+            for max_str, max_list in ((160, 3), (80, 2), (40, 1), (16, 1)):
+                if _encoded_len(agg) <= limit:
+                    break
+                for entry in agg["sections"].values():
+                    if isinstance(entry.get("data"), dict):
+                        entry["data"] = _shrink_value(entry["data"], max_str, max_list)
+                    if isinstance(entry.get("error"), str):
+                        entry["error"] = _truncate_utf8(entry["error"], min(max_str, 64))
+
+            # Drop largest data fields iteratively if still over cap
+            while _encoded_len(agg) > limit:
+                best: tuple[int, str, str] | None = None
+                for sec, entry in agg["sections"].items():
+                    d = entry.get("data")
+                    if isinstance(d, dict) and d:
+                        for k, v in d.items():
+                            sz = _encoded_len(v) + len(str(k))
+                            if best is None or sz > best[0]:
+                                best = (sz, sec, k)
+                if best is None:
+                    break
+                _, sec, k = best
+                agg["sections"][sec]["data"].pop(k, None)
+                agg["sections"][sec]["data_truncated"] = True
+
+            # Final hard guarantee if metadata alone still exceeds a very tight limit
+            if _encoded_len(agg) > limit:
+                for entry in agg["sections"].values():
+                    entry["data"] = {}
+                    entry.pop("endpoint", None)
+                    entry.pop("error", None)
+                    entry["data_truncated"] = True
+            while _encoded_len(agg) > limit and agg["sections"]:
+                last_sec = next(reversed(agg["sections"]))
+                agg["sections"].pop(last_sec, None)
         return agg
 
     def format_compact_context_summary(self, *, max_age_s: float = 60.0, now: float | None = None) -> str:
