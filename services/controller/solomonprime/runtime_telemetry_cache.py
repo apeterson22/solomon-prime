@@ -160,7 +160,12 @@ def _compact_section_payload(section: str, data: Any) -> dict[str, Any]:
             "p0_superseding_issue": data.get("p0_superseding_issue", 28),
             "p0_verified": bool(data.get("p0_verified", False)),
             "unattended_paused": bool(data.get("unattended_dispatch_paused", True)),
-            "active_leases_count": len(leases),
+            "mode": str(data.get("mode") or "SHADOW"),
+            "authority_owner": str(data.get("authority_owner") or "external-lead"),
+            "ready_for_transfer": bool(data.get("ready_for_transfer", False)),
+            "gates_passed": int(data.get("gates_passed", 0)),
+            "gates_total": int(data.get("gates_total", 0)),
+            "active_leases_count": len(leases) if leases else int(data.get("active_leases_count", 0)),
             "active_leases": compact_leases,
             "jobs_total": data.get("jobs_total"),
             "queue_depth": data.get("queue_depth"),
@@ -191,6 +196,9 @@ def _compact_section_payload(section: str, data: Any) -> dict[str, Any]:
         return {
             "provider_count": len(provs) if isinstance(provs, list) else int(data.get("count") or 0),
             "local_only_default": bool(data.get("local_only_default", True)),
+            "local_ready": bool(data.get("local_ready", False)),
+            "free_cloud_healthy_count": int(data.get("free_cloud_healthy_count", 0)),
+            "paid_dispatch_enabled": bool(data.get("paid_dispatch_enabled", False)),
             "providers": compact_provs,
         }
 

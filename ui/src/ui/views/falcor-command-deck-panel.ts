@@ -1,4 +1,8 @@
 import { html } from "lit";
+import {
+  renderCoordinatorHandoffPanel,
+  type CoordinatorHandoffViewModel,
+} from "../hud/coordinator-handoff-panel.ts";
 import { renderFalcorStageSlot, type FalcorAvatarState } from "../hud/falcor-stage-slot.ts";
 import {
   renderFleetTopologyGraph,
@@ -8,6 +12,7 @@ import {
 import type { RfMonitorStatusModel } from "../hud/rf-spectrum-panel.ts";
 import { renderTedTelemetrySection, type TedMetricsSnapshot } from "../hud/ted-gauges.ts";
 import type { TelemetryPoint } from "../hud/telemetry-stream-chart.ts";
+import "../hud/falcor-gods-eye-stage.ts";
 import "../hud/kiosk-controller.ts";
 import "../hud/rf-spectrum-panel.ts";
 import "../hud/telemetry-stream-chart.ts";
@@ -24,6 +29,7 @@ export type CommandDeckSummary = {
   streamPoints?: TelemetryPoint[];
   topologyNodes?: TopologyNode[];
   topologyLinks?: TopologyLink[];
+  coordinatorStatus?: CoordinatorHandoffViewModel;
   onRequestRfScan?: () => void;
 };
 
@@ -158,6 +164,14 @@ export function renderFalcorCommandDeckPanel(summary: CommandDeckSummary) {
       <div style="margin-top: 16px;">
         ${renderTedTelemetrySection(tedSnapshot)}
       </div>
+
+      ${
+        summary.coordinatorStatus
+          ? html`<div style="margin-top: 16px;">
+              ${renderCoordinatorHandoffPanel(summary.coordinatorStatus)}
+            </div>`
+          : html``
+      }
 
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 16px;">
         <sp-rf-spectrum-panel
