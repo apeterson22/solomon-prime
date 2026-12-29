@@ -19,6 +19,7 @@ import com.solomonprime.android.gateway.GatewaySession
 import com.solomonprime.android.gateway.probeGatewayTlsFingerprint
 import com.solomonprime.android.node.*
 import com.solomonprime.android.protocol.SolomonPrimeCanvasA2UIAction
+import com.solomonprime.android.tricorder.BluetoothPeerMesh
 import com.solomonprime.android.tricorder.DeviceKnowledgeBrainStore
 import com.solomonprime.android.tricorder.ManualReferenceStore
 import com.solomonprime.android.voice.MicCaptureManager
@@ -61,6 +62,7 @@ class NodeRuntime(context: Context) {
       read = { prefs.getString("tricorder.deviceKnowledgeBrain") },
       write = { prefs.commitString("tricorder.deviceKnowledgeBrain", it) },
     )
+  val peerMesh = BluetoothPeerMesh(appContext)
   private val deviceAuthStore = DeviceAuthStore(prefs)
   val canvas = CanvasController()
   val camera = CameraCaptureManager(appContext)

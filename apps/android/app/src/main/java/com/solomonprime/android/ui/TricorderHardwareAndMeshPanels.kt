@@ -374,7 +374,7 @@ fun BluetoothMeshAndTriangulationPanel(
     modifier = modifier.fillMaxSize(),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    // 1. Bluetooth Phone-to-Phone Mesh Controls
+    // 1. Auto-Discovering Wi-Fi LAN + Bluetooth Phone-to-Phone Mesh Controls
     item {
       Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -384,13 +384,13 @@ fun BluetoothMeshAndTriangulationPanel(
       ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
-            text = "BT PHONE MESH // MULTI-NODE LINK (${meshState.connectedPeers.size} CONNECTED)",
+            text = "SOLOMONPRIME MESH // AUTO LAN + BT LINK (${meshState.connectedPeers.size} CONNECTED)",
             style = SolomonPrimeTokens.SectionHeadingStyle,
             color = SolomonPrimeTokens.Cyan,
           )
           Text(text = meshState.statusText, style = SolomonPrimeTokens.TabularReadoutStyle, color = SolomonPrimeTokens.TextPrimary)
           Text(
-            text = "Pair Flip 5, ASUS, and S6 once in Android Bluetooth settings, then enable Mesh Server on each phone and tap Connect below to stream live bearings, camera λ, acoustic Hz, and altitude.",
+            text = "Auto-discovers Flip 5, ASUS, and S6 over home Wi-Fi LAN across rooms within 2s (no BT pairing required), plus scans nearby unpaired Bluetooth devices below.",
             style = mobileCaption2,
             color = SolomonPrimeTokens.TextSecondary,
           )
@@ -400,7 +400,12 @@ fun BluetoothMeshAndTriangulationPanel(
                 if (meshState.serverActive) {
                   peerMesh.stopAll()
                 } else {
-                  requestBtIfNeeded { peerMesh.startMeshServer() }
+                  peerMesh.startMeshServer()
+                  peerMesh.broadcastPacket(controller.buildLocalMeshPacket())
+                  requestBtIfNeeded {
+                    peerMesh.refreshPairedCandidates()
+                    peerMesh.startNearbyDiscovery()
+                  }
                 }
               },
               shape = PANEL_SHARP_SHAPE,
@@ -409,7 +414,7 @@ fun BluetoothMeshAndTriangulationPanel(
             ) {
               Box(modifier = Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
                 Text(
-                  if (meshState.serverActive) "STOP BT MESH" else "START BT MESH",
+                  if (meshState.serverActive) "STOP MESH" else "START MESH",
                   style = mobileCaption1,
                   color = if (meshState.serverActive) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.Cyan,
                 )
@@ -417,9 +422,11 @@ fun BluetoothMeshAndTriangulationPanel(
             }
             Surface(
               modifier = Modifier.weight(1f).clickable {
+                if (!meshState.serverActive) peerMesh.startMeshServer()
+                peerMesh.broadcastPacket(controller.buildLocalMeshPacket())
                 requestBtIfNeeded {
                   peerMesh.refreshPairedCandidates()
-                  peerMesh.broadcastPacket(controller.buildLocalMeshPacket())
+                  peerMesh.startNearbyDiscovery()
                 }
               },
               shape = PANEL_SHARP_SHAPE,
@@ -427,7 +434,11 @@ fun BluetoothMeshAndTriangulationPanel(
               border = BorderStroke(1.dp, SolomonPrimeTokens.SteelBlue),
             ) {
               Box(modifier = Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
-                Text("REFRESH / SYNC", style = mobileCaption1, color = SolomonPrimeTokens.Cyan)
+                Text(
+                  if (meshState.btDiscovering) "SCANNING BT..." else "REFRESH / SCAN BT",
+                  style = mobileCaption1,
+                  color = SolomonPrimeTokens.Cyan,
+                )
               }
             }
           }
@@ -435,8 +446,134 @@ fun BluetoothMeshAndTriangulationPanel(
       }
     }
 
-    // 2. Paired & Connected Peer Phones
-    items(meshState.pairedCandidates) { peer ->
+    // 2. Auto-Linked Live SolomonPrime Mesh Peers (Wi-Fi LAN + BT RFCOMM)
+    if (meshState.connectedPeers.isNotEmpty()) {
+      item {
+        Text(
+          text = "LIVE MESH PEERS (${meshState.connectedPeers.size})",
+          style = SolomonPrimeTokens.SectionHeadingStyle,
+          color = SolomonPrimeTokens.StatusMint,
+        )
+      }
+      items(meshState.connectedPeers, key = { "live:${it.address}" }) { peer ->
+        val transportTag = if (peer.transport == "WIFI_LAN") "WI-FI LAN" else "BT LINK"
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = PANEL_SHARP_SHAPE,
+          color = SolomonPrimeTokens.Obsidian,
+          border = BorderStroke(1.dp, SolomonPrimeTokens.StatusMint),
+        ) {
+          Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "${peer.name} · $transportTag",
+                style = mobileCaption1,
+                color = SolomonPrimeTokens.StatusMint,
+                modifier = Modifier.weight(1f),
+              )
+              Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Surface(
+                  modifier = Modifier.clickable { peerMesh.broadcastPacket(controller.buildLocalMeshPacket()) },
+                  shape = PANEL_SHARP_SHAPE,
+                  color = SolomonPrimeTokens.StatusMintSoft,
+                  border = BorderStroke(1.dp, SolomonPrimeTokens.StatusMint),
+                ) {
+                  Text(
+                    text = "SYNC",
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    style = mobileCaption2,
+                    color = SolomonPrimeTokens.StatusMint,
+                  )
+                }
+                Surface(
+                  modifier = Modifier.clickable { peerMesh.disconnectPeer(peer.address) },
+                  shape = PANEL_SHARP_SHAPE,
+                  color = SolomonPrimeTokens.Obsidian,
+                  border = BorderStroke(1.dp, SolomonPrimeTokens.SteelHairline),
+                ) {
+                  Text(
+                    text = "DROP",
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    style = mobileCaption2,
+                    color = SolomonPrimeTokens.TextSecondary,
+                  )
+                }
+              }
+            }
+            peer.lastPacket?.let { pkt ->
+              Text(
+                text = formatPeerMeshTelemetryLine(pkt),
+                style = SolomonPrimeTokens.TabularReadoutStyle,
+                color = SolomonPrimeTokens.TextSecondary,
+              )
+            }
+          }
+        }
+      }
+    }
+
+    // 3. Nearby Unpaired Bluetooth Devices (Live Discovery — phones not yet paired in Android BT!)
+    if (meshState.nearbyUnpairedDevices.isNotEmpty()) {
+      item {
+        Text(
+          text = "NEARBY UNPAIRED BLUETOOTH (${meshState.nearbyUnpairedDevices.size})",
+          style = SolomonPrimeTokens.SectionHeadingStyle,
+          color = SolomonPrimeTokens.Cyan,
+        )
+      }
+      items(meshState.nearbyUnpairedDevices, key = { "near:${it.address}" }) { peer ->
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = PANEL_SHARP_SHAPE,
+          color = SolomonPrimeTokens.Obsidian,
+          border = BorderStroke(1.dp, SolomonPrimeTokens.CyanHairline),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              text = "${peer.name} (${peer.address.takeLast(5)})",
+              style = mobileCaption1,
+              color = SolomonPrimeTokens.TextPrimary,
+              modifier = Modifier.weight(1f),
+            )
+            Surface(
+              modifier = Modifier.clickable {
+                requestBtIfNeeded { peerMesh.pairAndConnectPeer(peer.address, peer.name) }
+              },
+              shape = PANEL_SHARP_SHAPE,
+              color = SolomonPrimeTokens.CyanSoft,
+              border = BorderStroke(1.dp, SolomonPrimeTokens.Cyan),
+            ) {
+              Text(
+                text = "PAIR & CONNECT",
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                style = mobileCaption2,
+                color = SolomonPrimeTokens.Cyan,
+              )
+            }
+          }
+        }
+      }
+    }
+
+    // 4. Paired Bluetooth Devices (Phones prioritized at top)
+    if (meshState.pairedCandidates.isNotEmpty()) {
+      item {
+        Text(
+          text = "PAIRED BLUETOOTH DEVICES (${meshState.pairedCandidates.size})",
+          style = SolomonPrimeTokens.SectionHeadingStyle,
+          color = SolomonPrimeTokens.SteelBlue,
+        )
+      }
+    }
+    items(meshState.pairedCandidates, key = { "paired:${it.address}" }) { peer ->
       Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = PANEL_SHARP_SHAPE,
@@ -453,10 +590,17 @@ fun BluetoothMeshAndTriangulationPanel(
               text = "${peer.name} (${peer.address.takeLast(5)})",
               style = mobileCaption1,
               color = if (peer.connected) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.TextPrimary,
+              modifier = Modifier.weight(1f),
             )
             Surface(
               modifier = Modifier.clickable {
-                requestBtIfNeeded { peerMesh.connectToPeer(peer.address, peer.name) }
+                requestBtIfNeeded {
+                  if (peer.connected) {
+                    peerMesh.disconnectPeer(peer.address)
+                  } else {
+                    peerMesh.connectToPeer(peer.address, peer.name)
+                  }
+                }
               },
               shape = PANEL_SHARP_SHAPE,
               color = if (peer.connected) SolomonPrimeTokens.StatusMintSoft else SolomonPrimeTokens.CyanSoft,

@@ -126,6 +126,9 @@ dependencies {
 
   // Foldable / hinge posture adaptation (tabletop / flex / open layout)
   implementation("androidx.window:window:1.3.0")
+  // Android Auto Car App Library (IOT template over phone internet / Tailscale VPN)
+  implementation("androidx.car.app:app:1.4.0")
+  implementation("com.google.guava:guava:33.3.1-android")
   // Boot-persistent periodic telemetry sync alongside foreground service
   implementation("androidx.work:work-runtime-ktx:2.10.0")
 
