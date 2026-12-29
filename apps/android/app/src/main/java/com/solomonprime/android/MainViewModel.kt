@@ -20,6 +20,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   val sms: SmsManager = runtime.sms
   val manualReferences = runtime.manualReferences
   val deviceKnowledgeBrain = runtime.deviceKnowledgeBrain
+  val peerMesh = runtime.peerMesh
 
   val gateways: StateFlow<List<GatewayEndpoint>> = runtime.gateways
   val discoveryStatusText: StateFlow<String> = runtime.discoveryStatusText

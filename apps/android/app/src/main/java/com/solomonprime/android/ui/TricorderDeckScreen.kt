@@ -454,6 +454,10 @@ private fun SpatialSurveyPanel(
         controllerBaseUrl = controllerBaseUrl,
         bearerToken = controllerBearerToken,
         onRequestTagNew = onRequestTagNew,
+        localLatitude = telemetry.gpsLatitude,
+        localLongitude = telemetry.gpsLongitude,
+        localAltitudeM = telemetry.gpsAltitudeMeters,
+        localAccuracyM = telemetry.gpsAccuracyMeters,
       )
     }
     WifiRttControls()
@@ -705,18 +709,24 @@ private fun RfSignalsListPanel(
             style = mobileCaption2,
             color = if (ble.matchedContactReason == "LOCAL_ALIAS") SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.SteelBlue,
           )
-          Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (ble.isConnectable && ble.runtimeAddress.isNotBlank()) {
-              Text(
-                text = "CONNECT / INSPECT",
-                modifier = Modifier.clickable { onConnectBleDevice(ble.runtimeAddress, ble.label) }.padding(vertical = 6.dp),
-                style = mobileCaption1,
-                color = SolomonPrimeTokens.Cyan,
-              )
+          Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (ble.runtimeAddress.isNotBlank()) {
+              Surface(
+                modifier = Modifier.clickable { onConnectBleDevice(ble.runtimeAddress, ble.label) },
+                shape = SHARP_SHAPE,
+                color = SolomonPrimeTokens.CyanSoft,
+                border = BorderStroke(1.dp, SolomonPrimeTokens.Cyan),
+              ) {
+                Text(
+                  text = if (ble.isConnectable) "CONNECT / INSPECT" else "CONNECT BLE",
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                  style = mobileCaption2,
+                  color = SolomonPrimeTokens.Cyan,
+                )
+              }
             }
             if (onTagDeviceToBrain != null) {
-              Text(
-                text = "TAG -> BRAIN",
+              Surface(
                 modifier = Modifier.clickable {
                   onTagDeviceToBrain(
                     DeviceTagDraft(
@@ -733,10 +743,18 @@ private fun RfSignalsListPanel(
                       positionProvenance = "unlocated_signal",
                     ),
                   )
-                }.padding(vertical = 6.dp),
-                style = mobileCaption1,
-                color = SolomonPrimeTokens.StatusMint,
-              )
+                },
+                shape = SHARP_SHAPE,
+                color = SolomonPrimeTokens.StatusMintSoft,
+                border = BorderStroke(1.dp, SolomonPrimeTokens.StatusMint),
+              ) {
+                Text(
+                  text = "TAG -> BRAIN",
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                  style = mobileCaption2,
+                  color = SolomonPrimeTokens.StatusMint,
+                )
+              }
             }
           }
         }

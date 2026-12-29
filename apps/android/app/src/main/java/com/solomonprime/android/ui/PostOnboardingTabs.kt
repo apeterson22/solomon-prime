@@ -50,7 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.solomonprime.android.MainViewModel
 import com.solomonprime.android.tricorder.BleRingGattClient
-import com.solomonprime.android.tricorder.BluetoothPeerMesh
 import com.solomonprime.android.tricorder.DeviceHardwareCapabilities
 import com.solomonprime.android.tricorder.TricorderSensorController
 import androidx.lifecycle.Lifecycle
@@ -91,7 +90,7 @@ fun PostOnboardingTabs(viewModel: MainViewModel, modifier: Modifier = Modifier) 
   var amoledSafeMode by rememberSaveable { mutableStateOf(defaultAmoled) }
   val sensorController = remember(context) { TricorderSensorController(context.applicationContext) }
   val ringGatt = remember(context) { BleRingGattClient(context.applicationContext) }
-  val peerMesh = remember(context) { BluetoothPeerMesh(context.applicationContext) }
+  val peerMesh = viewModel.peerMesh
   val meshState by peerMesh.state.collectAsState()
   val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
   val surveyActive =
@@ -106,12 +105,9 @@ fun PostOnboardingTabs(viewModel: MainViewModel, modifier: Modifier = Modifier) 
       }
     }
   }
-  DisposableEffect(peerMesh) {
-    onDispose { peerMesh.stopAll() }
-  }
-  // Broadcast live sensor/camera/acoustic packet to connected BT peer phones every 2s
-  LaunchedEffect(meshState.connectedPeers.size, surveyActive) {
-    if (meshState.connectedPeers.isEmpty() || !surveyActive) return@LaunchedEffect
+  // Broadcast live sensor/camera/acoustic packet over Wi-Fi LAN UDP + BT RFCOMM every 2s whenever mesh is active
+  LaunchedEffect(meshState.serverActive, meshState.connectedPeers.size) {
+    if (!meshState.serverActive && meshState.connectedPeers.isEmpty()) return@LaunchedEffect
     while (true) {
       peerMesh.broadcastPacket(sensorController.buildLocalMeshPacket())
       delay(2_000L)

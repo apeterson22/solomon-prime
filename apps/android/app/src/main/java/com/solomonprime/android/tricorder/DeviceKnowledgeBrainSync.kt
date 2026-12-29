@@ -11,6 +11,13 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -42,6 +49,10 @@ data class MappedDeviceKnowledgeRecord(
   val yMeters: Double? = null,
   val zMeters: Double? = null,
   val uncertaintyMeters: Double? = null,
+  val gpsLatitude: Double? = null,
+  val gpsLongitude: Double? = null,
+  val gpsAltitudeMeters: Double? = null,
+  val gpsAccuracyMeters: Float? = null,
   val positionProvenance: String = "unlocated_signal",
   val positionVerified: Boolean = false,
   val discoveredBy: String,
@@ -77,6 +88,10 @@ data class DeviceTagDraft(
   val yMeters: Double? = null,
   val zMeters: Double? = null,
   val uncertaintyMeters: Double? = null,
+  val gpsLatitude: Double? = null,
+  val gpsLongitude: Double? = null,
+  val gpsAltitudeMeters: Double? = null,
+  val gpsAccuracyMeters: Float? = null,
   val positionProvenance: String? = null,
   val positionVerified: Boolean = false,
   val discoveredBy: String = "",
@@ -202,6 +217,10 @@ object DeviceKnowledgeBrainFormatter {
           record.frequencyMhz?.let { put("frequency_mhz", JsonPrimitive(it)) }
           record.channel?.let { put("channel", JsonPrimitive(it)) }
           if (record.band.isNotBlank()) put("band", JsonPrimitive(record.band))
+          record.gpsLatitude?.let { put("gps_lat", JsonPrimitive(it)) }
+          record.gpsLongitude?.let { put("gps_lon", JsonPrimitive(it)) }
+          record.gpsAltitudeMeters?.let { put("gps_altitude_m", JsonPrimitive(it)) }
+          record.gpsAccuracyMeters?.let { put("gps_accuracy_m", JsonPrimitive(it)) }
         },
       )
     }
@@ -298,6 +317,10 @@ class DeviceKnowledgeBrainStore(
       yMeters = draft.yMeters ?: existing?.yMeters,
       zMeters = draft.zMeters ?: existing?.zMeters,
       uncertaintyMeters = draft.uncertaintyMeters ?: existing?.uncertaintyMeters,
+      gpsLatitude = draft.gpsLatitude ?: existing?.gpsLatitude,
+      gpsLongitude = draft.gpsLongitude ?: existing?.gpsLongitude,
+      gpsAltitudeMeters = draft.gpsAltitudeMeters ?: existing?.gpsAltitudeMeters,
+      gpsAccuracyMeters = draft.gpsAccuracyMeters ?: existing?.gpsAccuracyMeters,
       positionProvenance = prov,
       positionVerified = verified,
       // Always preserve original discoverer & discovery timestamp on updates!
@@ -344,6 +367,139 @@ class DeviceKnowledgeBrainStore(
     }
     return synced
   }
+
+  /**
+   * Wide-area GPS + Map sync over Wi-Fi LAN or Tailscale VPN:
+   * 1. Upserts this phone/barn-tablet node with its live GPS coordinates (when available),
+   * 2. Pushes any locally queued tagged devices,
+   * 3. Pulls all synced remote nodes/barns/devices from the controller Knowledge Brain.
+   */
+  suspend fun syncNodeGpsAndPullMap(
+    nodeLabel: String,
+    nodeFingerprint: String,
+    locationLabel: String,
+    latitude: Double?,
+    longitude: Double?,
+    altitudeMeters: Double?,
+    accuracyMeters: Float?,
+    controllerBaseUrl: String?,
+    bearerToken: String?,
+  ): Int {
+    if (GeoCoordinateMath.isValidCoordinate(latitude, longitude)) {
+      saveAndSync(
+        DeviceTagDraft(
+          displayName = nodeLabel.ifBlank { "SolomonPrime Mobile Node" },
+          deviceType = "PHONE_NODE",
+          category = "mesh_node",
+          transport = "gps_mesh",
+          rawFingerprint = nodeFingerprint.ifBlank { "node:$nodeLabel" },
+          locationLabel = locationLabel.ifBlank { "GPS Mesh Node" },
+          gpsLatitude = latitude,
+          gpsLongitude = longitude,
+          gpsAltitudeMeters = altitudeMeters,
+          gpsAccuracyMeters = accuracyMeters,
+          positionProvenance = "gps_fix",
+          positionVerified = (accuracyMeters != null && accuracyMeters <= 25f),
+          discoveredBy = nodeLabel,
+          taggedBy = nodeLabel,
+          tagsCsv = "mesh-node,gps-synced",
+        ),
+        controllerBaseUrl = controllerBaseUrl,
+        bearerToken = bearerToken,
+      )
+    }
+    syncPending(controllerBaseUrl, bearerToken)
+    return pullFromController(controllerBaseUrl, bearerToken)
+  }
+
+  suspend fun pullFromController(
+    controllerBaseUrl: String?,
+    bearerToken: String?,
+    limit: Int = 50,
+  ): Int =
+    withContext(Dispatchers.IO) {
+      val base = controllerBaseUrl?.trim()?.trimEnd('/').orEmpty()
+      if (base.isEmpty() || (!base.startsWith("https://") && !base.startsWith("http://"))) {
+        persist(_state.value.records, "Controller offline — using local cached map (${_state.value.records.size})")
+        return@withContext 0
+      }
+      val reqBuilder = Request.Builder().url("$base/api/v1/knowledge/devices/search?q=&limit=$limit").get()
+      val token = bearerToken?.trim().orEmpty()
+      if (token.isNotEmpty()) {
+        reqBuilder.header("Authorization", "Bearer $token")
+      }
+      try {
+        httpClient.newCall(reqBuilder.build()).execute().use { resp ->
+          if (!resp.isSuccessful) {
+            persist(_state.value.records, "Map pull HTTP ${resp.code} — local cache preserved")
+            return@withContext 0
+          }
+          val body = resp.body.string()
+          val root = json.parseToJsonElement(body).jsonObject
+          val arr = root["results"]?.jsonArray ?: return@withContext 0
+          val byId = _state.value.records.associateBy { it.deviceId }.toMutableMap()
+          var merged = 0
+          for (el in arr) {
+            val obj = runCatching { el.jsonObject }.getOrNull() ?: continue
+            val id = obj["device_id"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val name = obj["display_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            if (id.isEmpty() || name.isEmpty()) continue
+            val rf = runCatching { obj["rf_metadata"]?.jsonObject }.getOrNull()
+            val existing = byId[id]
+            val lat = rf?.get("gps_lat")?.jsonPrimitive?.doubleOrNull ?: existing?.gpsLatitude
+            val lon = rf?.get("gps_lon")?.jsonPrimitive?.doubleOrNull ?: existing?.gpsLongitude
+            val alt = rf?.get("gps_altitude_m")?.jsonPrimitive?.doubleOrNull ?: existing?.gpsAltitudeMeters
+            val acc = rf?.get("gps_accuracy_m")?.jsonPrimitive?.floatOrNull ?: existing?.gpsAccuracyMeters
+            val rec = MappedDeviceKnowledgeRecord(
+              deviceId = id,
+              hardwareFingerprintHash = obj["hardware_fingerprint_hash"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+              displayName = name,
+              deviceType = obj["device_type"]?.jsonPrimitive?.contentOrNull ?: "UNKNOWN",
+              category = obj["category"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+              transport = obj["transport"]?.jsonPrimitive?.contentOrNull ?: "unknown",
+              vendorOui = obj["vendor_oui"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+              locationLabel = obj["location_label"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+              floorOrZone = obj["floor_or_zone"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+              coordFrame = obj["coord_frame"]?.jsonPrimitive?.contentOrNull ?: "home-local-v1",
+              xMeters = obj["x_meters"]?.jsonPrimitive?.doubleOrNull ?: existing?.xMeters,
+              yMeters = obj["y_meters"]?.jsonPrimitive?.doubleOrNull ?: existing?.yMeters,
+              zMeters = obj["z_meters"]?.jsonPrimitive?.doubleOrNull ?: existing?.zMeters,
+              uncertaintyMeters = obj["uncertainty_meters"]?.jsonPrimitive?.doubleOrNull ?: existing?.uncertaintyMeters,
+              gpsLatitude = lat,
+              gpsLongitude = lon,
+              gpsAltitudeMeters = alt,
+              gpsAccuracyMeters = acc,
+              positionProvenance = obj["position_provenance"]?.jsonPrimitive?.contentOrNull ?: "unlocated_signal",
+              positionVerified = existing?.positionVerified ?: false,
+              discoveredBy = obj["discovered_by"]?.jsonPrimitive?.contentOrNull ?: "controller",
+              discoveredAtMs = ((obj["discovered_at"]?.jsonPrimitive?.doubleOrNull ?: 0.0) * 1000.0).toLong().takeIf { it > 0L }
+                ?: existing?.discoveredAtMs ?: System.currentTimeMillis(),
+              taggedBy = obj["tagged_by"]?.jsonPrimitive?.contentOrNull ?: "controller",
+              taggedAtMs = ((obj["tagged_at"]?.jsonPrimitive?.doubleOrNull ?: 0.0) * 1000.0).toLong().takeIf { it > 0L }
+                ?: existing?.taggedAtMs ?: System.currentTimeMillis(),
+              lastSeenBy = obj["last_seen_by"]?.jsonPrimitive?.contentOrNull ?: "controller",
+              lastSeenAtMs = ((obj["last_seen_at"]?.jsonPrimitive?.doubleOrNull ?: 0.0) * 1000.0).toLong().takeIf { it > 0L }
+                ?: System.currentTimeMillis(),
+              sightingCount = obj["sighting_count"]?.jsonPrimitive?.intOrNull ?: (existing?.sightingCount ?: 1),
+              contactAlias = obj["contact_alias"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+              notes = obj["notes"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+              rssiDbm = rf?.get("rssi_dbm")?.jsonPrimitive?.intOrNull ?: existing?.rssiDbm,
+              band = rf?.get("band")?.jsonPrimitive?.contentOrNull ?: existing?.band.orEmpty(),
+              syncState = KnowledgeSyncState.SYNCED,
+              lastSyncStatus = "Synced from SolomonPrime Knowledge Brain",
+            )
+            byId[id] = rec
+            merged++
+          }
+          val sorted = byId.values.sortedByDescending { it.lastSeenAtMs }
+          persist(sorted, "Wide-area GPS/Map synced ($merged controller record(s))")
+          merged
+        }
+      } catch (t: Throwable) {
+        persist(_state.value.records, "Map pull failed (${t.javaClass.simpleName})")
+        0
+      }
+    }
 
   private suspend fun syncRecordToController(
     record: MappedDeviceKnowledgeRecord,
