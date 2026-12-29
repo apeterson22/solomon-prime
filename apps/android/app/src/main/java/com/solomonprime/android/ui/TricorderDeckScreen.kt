@@ -50,6 +50,8 @@ import com.solomonprime.android.tricorder.BleRingGattClient
 import com.solomonprime.android.tricorder.BleRingGattState
 import com.solomonprime.android.tricorder.BleMetadataAndContactMapper
 import com.solomonprime.android.tricorder.BluetoothPeerMesh
+import com.solomonprime.android.tricorder.DeviceKnowledgeBrainStore
+import com.solomonprime.android.tricorder.DeviceTagDraft
 import com.solomonprime.android.tricorder.EmSpectrumSnapshot
 import com.solomonprime.android.tricorder.FoldablePosture
 import com.solomonprime.android.tricorder.ManualReferenceStore
@@ -106,10 +108,16 @@ fun TricorderDeckScreen(
   initialMap: Boolean = false,
   manualReferences: ManualReferenceStore? = null,
   peerMesh: BluetoothPeerMesh? = null,
+  deviceKnowledgeBrain: DeviceKnowledgeBrainStore? = null,
+  localActorName: String = "mobile-edge-node",
+  controllerBaseUrl: String? = null,
+  controllerBearerToken: String? = null,
 ) {
   val telemetry by controller.telemetry.collectAsState()
   val ringState by ringGatt.state.collectAsState()
   val posture = rememberFoldablePosture()
+  val actorLabel = remember(localActorName) { localActorName.trim().ifEmpty { "mobile-edge-node" } }
+  var pendingBrainDraft by remember { mutableStateOf<DeviceTagDraft?>(null) }
 
   var activeSubDeck by remember(initialMap) {
     mutableStateOf(if (initialMap) TricorderSubDeck.MAP else TricorderSubDeck.SPECTRUM)
@@ -239,6 +247,9 @@ fun TricorderDeckScreen(
                     activeSubDeck = TricorderSubDeck.SENSORS
                   }
                 },
+                onTagDeviceToBrain = if (deviceKnowledgeBrain != null) { draft ->
+                  pendingBrainDraft = draft.copy(discoveredBy = actorLabel, taggedBy = actorLabel)
+                } else null,
               )
             }
           }
@@ -261,6 +272,9 @@ fun TricorderDeckScreen(
                     activeSubDeck = TricorderSubDeck.SENSORS
                   }
                 },
+                onTagDeviceToBrain = if (deviceKnowledgeBrain != null) { draft ->
+                  pendingBrainDraft = draft.copy(discoveredBy = actorLabel, taggedBy = actorLabel)
+                } else null,
               )
             }
           }
@@ -310,6 +324,20 @@ fun TricorderDeckScreen(
             connectedPeers = peerState?.connectedPeers.orEmpty(),
             onToggleSensors = { controller.setSensorReadingsEnabled(!telemetry.sensorReadingsEnabled) },
             onCalibrateAltitude = { controller.calibrateRelativeAltitude() },
+            deviceKnowledgeBrain = deviceKnowledgeBrain,
+            localActorName = actorLabel,
+            controllerBaseUrl = controllerBaseUrl,
+            controllerBearerToken = controllerBearerToken,
+            onRequestTagNew = {
+              pendingBrainDraft = DeviceTagDraft(
+                displayName = "",
+                deviceType = "IOT_BEACON",
+                transport = "manual_anchor",
+                discoveredBy = actorLabel,
+                taggedBy = actorLabel,
+                zMeters = telemetry.relativeAltitudeMeters?.toDouble(),
+              )
+            },
           )
           Box(modifier = Modifier.fillMaxWidth().height(260.dp)) {
             RfSignalsListPanel(
@@ -320,6 +348,9 @@ fun TricorderDeckScreen(
                   activeSubDeck = TricorderSubDeck.SENSORS
                 }
               },
+              onTagDeviceToBrain = if (deviceKnowledgeBrain != null) { draft ->
+                pendingBrainDraft = draft.copy(discoveredBy = actorLabel, taggedBy = actorLabel)
+              } else null,
             )
           }
         }
@@ -360,6 +391,17 @@ fun TricorderDeckScreen(
       }
     }
   }
+
+  val brainDraft = pendingBrainDraft
+  if (brainDraft != null && deviceKnowledgeBrain != null) {
+    TagDeviceBrainDialog(
+      initialDraft = brainDraft,
+      store = deviceKnowledgeBrain,
+      controllerBaseUrl = controllerBaseUrl,
+      bearerToken = controllerBearerToken,
+      onClose = { pendingBrainDraft = null },
+    )
+  }
 }
 
 @Composable
@@ -375,6 +417,11 @@ private fun SpatialSurveyPanel(
   connectedPeers: List<com.solomonprime.android.tricorder.BluetoothMeshPeerInfo>,
   onToggleSensors: () -> Unit,
   onCalibrateAltitude: () -> Boolean,
+  deviceKnowledgeBrain: DeviceKnowledgeBrainStore? = null,
+  localActorName: String = "mobile-edge-node",
+  controllerBaseUrl: String? = null,
+  controllerBearerToken: String? = null,
+  onRequestTagNew: () -> Unit = {},
 ) {
   var calibrationMessage by remember { mutableStateOf("") }
   HudDeckCard {
@@ -398,6 +445,16 @@ private fun SpatialSurveyPanel(
     )
     if (manualReferences != null) {
       ManualReferenceControls(manualReferences)
+    }
+    if (deviceKnowledgeBrain != null) {
+      Spacer(modifier = Modifier.height(6.dp))
+      DeviceKnowledgeBrainSummaryCard(
+        store = deviceKnowledgeBrain,
+        defaultActor = localActorName,
+        controllerBaseUrl = controllerBaseUrl,
+        bearerToken = controllerBearerToken,
+        onRequestTagNew = onRequestTagNew,
+      )
     }
     WifiRttControls()
     val altitudeStatus = when {
@@ -592,6 +649,7 @@ private fun EmSpectrumSweepPanel(
 private fun RfSignalsListPanel(
   em: EmSpectrumSnapshot,
   onConnectBleDevice: (address: String, label: String) -> Unit,
+  onTagDeviceToBrain: ((DeviceTagDraft) -> Unit)? = null,
 ) {
   val context = LocalContext.current
   val connectableCount = em.bleObservations.count { it.isConnectable && it.connectabilityKnown }
@@ -647,13 +705,39 @@ private fun RfSignalsListPanel(
             style = mobileCaption2,
             color = if (ble.matchedContactReason == "LOCAL_ALIAS") SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.SteelBlue,
           )
-          if (ble.isConnectable && ble.runtimeAddress.isNotBlank()) {
-            Text(
-              text = "CONNECT / INSPECT SERVICES",
-              modifier = Modifier.clickable { onConnectBleDevice(ble.runtimeAddress, ble.label) }.padding(vertical = 6.dp),
-              style = mobileCaption1,
-              color = SolomonPrimeTokens.Cyan,
-            )
+          Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (ble.isConnectable && ble.runtimeAddress.isNotBlank()) {
+              Text(
+                text = "CONNECT / INSPECT",
+                modifier = Modifier.clickable { onConnectBleDevice(ble.runtimeAddress, ble.label) }.padding(vertical = 6.dp),
+                style = mobileCaption1,
+                color = SolomonPrimeTokens.Cyan,
+              )
+            }
+            if (onTagDeviceToBrain != null) {
+              Text(
+                text = "TAG -> BRAIN",
+                modifier = Modifier.clickable {
+                  onTagDeviceToBrain(
+                    DeviceTagDraft(
+                      displayName = ble.label,
+                      deviceType = Spatial3DMath.classifyDeviceType(ble.label, ble.category).name,
+                      category = ble.category,
+                      transport = "ble",
+                      rawFingerprint = ble.runtimeAddress.ifBlank { "ble:${ble.label}" },
+                      vendorOui = ble.manufacturerName.orEmpty(),
+                      contactAlias = ble.matchedContactName.orEmpty(),
+                      serviceUuids = ble.serviceLabels,
+                      rssiDbm = ble.rssiDbm,
+                      band = "2.4GHz",
+                      positionProvenance = "unlocated_signal",
+                    ),
+                  )
+                }.padding(vertical = 6.dp),
+                style = mobileCaption1,
+                color = SolomonPrimeTokens.StatusMint,
+              )
+            }
           }
         }
       }
@@ -678,26 +762,54 @@ private fun RfSignalsListPanel(
           ap.rssiDbm >= -75 -> SolomonPrimeTokens.Cyan
           else -> SolomonPrimeTokens.StatusWarn
         }
-        Row(
+        Column(
           modifier =
             Modifier
               .fillMaxWidth()
               .background(SolomonPrimeTokens.Obsidian, SHARP_SHAPE)
               .border(1.dp, SolomonPrimeTokens.SteelHairline, SHARP_SHAPE)
               .padding(horizontal = 8.dp, vertical = 6.dp),
-          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-          Text(
-            text = "${ap.ssidLabel} [CH${ap.channel} ${ap.band} ${ap.encryption}]",
-            style = mobileCaption1,
-            color = SolomonPrimeTokens.TextPrimary,
-            modifier = Modifier.weight(1f),
-          )
-          Text(
-            text = "${ap.rssiDbm} dBm",
-            style = SolomonPrimeTokens.TabularReadoutStyle,
-            color = rssiColor,
-          )
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Text(
+              text = "${ap.ssidLabel} [CH${ap.channel} ${ap.band} ${ap.encryption}]",
+              style = mobileCaption1,
+              color = SolomonPrimeTokens.TextPrimary,
+              modifier = Modifier.weight(1f),
+            )
+            Text(
+              text = "${ap.rssiDbm} dBm",
+              style = SolomonPrimeTokens.TabularReadoutStyle,
+              color = rssiColor,
+            )
+          }
+          if (onTagDeviceToBrain != null) {
+            Text(
+              text = "TAG -> BRAIN",
+              modifier = Modifier.clickable {
+                onTagDeviceToBrain(
+                  DeviceTagDraft(
+                    displayName = ap.ssidLabel,
+                    deviceType = Spatial3DMath.classifyDeviceType(ap.ssidLabel, "wifi").name,
+                    category = "network",
+                    transport = "wifi",
+                    rawFingerprint = "wifi:${ap.ssidLabel}:${ap.channel}:${ap.band}",
+                    rssiDbm = ap.rssiDbm,
+                    frequencyMhz = ap.frequencyMhz,
+                    channel = ap.channel,
+                    band = ap.band,
+                    positionProvenance = "unlocated_signal",
+                  ),
+                )
+              }.padding(vertical = 4.dp),
+              style = mobileCaption1,
+              color = SolomonPrimeTokens.StatusMint,
+            )
+          }
         }
       }
       if (em.wifiObservations.isEmpty() && em.bleObservations.isEmpty()) {

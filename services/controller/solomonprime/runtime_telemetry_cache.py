@@ -49,6 +49,7 @@ TELEMETRY_SECTIONS: dict[str, str] = {
 OPTIONAL_TELEMETRY_SECTIONS: dict[str, str] = {
     "energy": "/tools/energy",
     "quota": "/tools/quota",
+    "mapped_devices": "/api/v1/knowledge/devices",
 }
 
 ALL_TELEMETRY_SECTIONS: dict[str, str] = {
@@ -191,6 +192,28 @@ def _compact_section_payload(section: str, data: Any) -> dict[str, Any]:
             "provider_count": len(provs) if isinstance(provs, list) else int(data.get("count") or 0),
             "local_only_default": bool(data.get("local_only_default", True)),
             "providers": compact_provs,
+        }
+
+    if section == "mapped_devices":
+        devs = data.get("devices") if isinstance(data.get("devices"), list) else []
+        compact_devs = [
+            {
+                "id": str(d.get("id", ""))[:24],
+                "name": str(d.get("name", ""))[:36],
+                "type": str(d.get("type", ""))[:24],
+                "loc": str(d.get("loc", ""))[:28],
+                "found_by": str(d.get("found_by", ""))[:24],
+                "tagged_by": str(d.get("tagged_by", ""))[:24],
+            }
+            for d in devs[:8]
+            if isinstance(d, dict)
+        ]
+        return {
+            "total_mapped_devices": int(data.get("total_mapped_devices", len(devs))),
+            "verified_3d_count": int(data.get("verified_3d_count", 0)),
+            "by_type": dict(list((data.get("by_type") or {}).items())[:8]),
+            "by_location": dict(list((data.get("by_location") or {}).items())[:8]),
+            "devices": compact_devs,
         }
 
     # Generic bounded fallback

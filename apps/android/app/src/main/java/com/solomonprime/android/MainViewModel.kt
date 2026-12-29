@@ -19,6 +19,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   val screenRecorder: ScreenRecordManager = runtime.screenRecorder
   val sms: SmsManager = runtime.sms
   val manualReferences = runtime.manualReferences
+  val deviceKnowledgeBrain = runtime.deviceKnowledgeBrain
 
   val gateways: StateFlow<List<GatewayEndpoint>> = runtime.gateways
   val discoveryStatusText: StateFlow<String> = runtime.discoveryStatusText

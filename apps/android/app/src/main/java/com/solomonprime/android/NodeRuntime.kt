@@ -19,6 +19,7 @@ import com.solomonprime.android.gateway.GatewaySession
 import com.solomonprime.android.gateway.probeGatewayTlsFingerprint
 import com.solomonprime.android.node.*
 import com.solomonprime.android.protocol.SolomonPrimeCanvasA2UIAction
+import com.solomonprime.android.tricorder.DeviceKnowledgeBrainStore
 import com.solomonprime.android.tricorder.ManualReferenceStore
 import com.solomonprime.android.voice.MicCaptureManager
 import com.solomonprime.android.voice.VoiceWakeManager
@@ -54,6 +55,11 @@ class NodeRuntime(context: Context) {
     ManualReferenceStore(
       read = { prefs.getString("tricorder.manualReferences") },
       write = { prefs.commitString("tricorder.manualReferences", it) },
+    )
+  val deviceKnowledgeBrain =
+    DeviceKnowledgeBrainStore(
+      read = { prefs.getString("tricorder.deviceKnowledgeBrain") },
+      write = { prefs.commitString("tricorder.deviceKnowledgeBrain", it) },
     )
   private val deviceAuthStore = DeviceAuthStore(prefs)
   val canvas = CanvasController()
