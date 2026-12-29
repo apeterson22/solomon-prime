@@ -14,9 +14,22 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class DeviceHandlerTest {
+  @Test
+  @Config(sdk = [24, 28])
+  fun deviceStatusAndPermissionsWorkBeforeAndroidTen() {
+    val handler = DeviceHandler(appContext())
+
+    val status = parsePayload(handler.handleDeviceStatus(null).payloadJson)
+    assertEquals("unknown", status.getValue("thermal").jsonObject.getValue("state").jsonPrimitive.content)
+    val permissions = parsePayload(handler.handleDevicePermissions(null).payloadJson)
+    val background = permissions.getValue("permissions").jsonObject.getValue("backgroundLocation").jsonObject
+    assertEquals("denied", background.getValue("status").jsonPrimitive.content)
+  }
+
   @Test
   fun handleDeviceInfo_returnsStablePayload() {
     val handler = DeviceHandler(appContext())

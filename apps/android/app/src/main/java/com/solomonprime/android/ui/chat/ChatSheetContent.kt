@@ -199,7 +199,7 @@ private fun ChatThreadSelector(
         Surface(
           onClick = { onSelectSession(entry.key) },
           shape = RoundedCornerShape(14.dp),
-          color = if (active) mobileAccent else Color.White,
+          color = if (active) mobileAccent else com.solomonprime.android.ui.SolomonPrimeTokens.SlateGlass,
           border = BorderStroke(1.dp, if (active) Color(0xFF154CAD) else mobileBorderStrong),
           tonalElevation = 0.dp,
           shadowElevation = 0.dp,
@@ -238,7 +238,7 @@ private fun ChatConnectionPill(healthOk: Boolean) {
 private fun ChatErrorRail(errorText: String) {
   Surface(
     modifier = Modifier.fillMaxWidth(),
-    color = androidx.compose.ui.graphics.Color.White,
+    color = com.solomonprime.android.ui.SolomonPrimeTokens.SlateGlass,
     shape = RoundedCornerShape(12.dp),
     border = androidx.compose.foundation.BorderStroke(1.dp, mobileDanger),
   ) {

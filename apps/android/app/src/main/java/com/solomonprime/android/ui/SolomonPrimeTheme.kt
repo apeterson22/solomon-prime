@@ -1,35 +1,52 @@
 package com.solomonprime.android.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+
+private val SolomonPrimeDarkScheme =
+  darkColorScheme(
+    primary = SolomonPrimeTokens.Cyan,
+    onPrimary = SolomonPrimeTokens.Obsidian,
+    primaryContainer = SolomonPrimeTokens.SlateGlass,
+    onPrimaryContainer = SolomonPrimeTokens.Cyan,
+    secondary = SolomonPrimeTokens.SteelBlue,
+    onSecondary = SolomonPrimeTokens.TextPrimary,
+    secondaryContainer = SolomonPrimeTokens.SlateGlass,
+    onSecondaryContainer = SolomonPrimeTokens.TextPrimary,
+    tertiary = SolomonPrimeTokens.StatusMint,
+    onTertiary = SolomonPrimeTokens.Obsidian,
+    background = SolomonPrimeTokens.Obsidian,
+    onBackground = SolomonPrimeTokens.TextPrimary,
+    surface = SolomonPrimeTokens.SlateGlass,
+    onSurface = SolomonPrimeTokens.TextPrimary,
+    surfaceVariant = SolomonPrimeTokens.Obsidian,
+    onSurfaceVariant = SolomonPrimeTokens.TextSecondary,
+    outline = SolomonPrimeTokens.SteelBlue,
+    outlineVariant = SolomonPrimeTokens.SteelHairline,
+    error = SolomonPrimeTokens.StatusError,
+    onError = SolomonPrimeTokens.TextPrimary,
+  )
+
+private val SolomonPrimeAmoledSafeScheme =
+  SolomonPrimeDarkScheme.copy(
+    background = SolomonPrimeTokens.ObsidianPure,
+    surface = SolomonPrimeTokens.Obsidian,
+    surfaceVariant = SolomonPrimeTokens.ObsidianPure,
+  )
 
 @Composable
-fun SolomonPrimeTheme(content: @Composable () -> Unit) {
-  val context = LocalContext.current
-  val isDark = isSystemInDarkTheme()
-  val colorScheme = if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-
-  MaterialTheme(colorScheme = colorScheme, content = content)
+fun SolomonPrimeTheme(
+  amoledSafeMode: Boolean = false,
+  content: @Composable () -> Unit,
+) {
+  val scheme = if (amoledSafeMode) SolomonPrimeAmoledSafeScheme else SolomonPrimeDarkScheme
+  MaterialTheme(colorScheme = scheme, content = content)
 }
 
 @Composable
-fun overlayContainerColor(): Color {
-  val isDark = isSystemInDarkTheme()
-  return if (isDark) {
-    // Dashboard-inspired dark mode: black glass with red tint.
-    Color(0xCC12060A)
-  } else {
-    // Keep light mode usable but avoid bright glare over canvas.
-    Color(0xE62A141A)
-  }
-}
+fun overlayContainerColor(): Color = SolomonPrimeTokens.SlateGlassElevated
 
 @Composable
-fun overlayIconColor(): Color {
-  return if (isSystemInDarkTheme()) Color(0xFFFF5A66) else MaterialTheme.colorScheme.onSurfaceVariant
-}
+fun overlayIconColor(): Color = SolomonPrimeTokens.Cyan

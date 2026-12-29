@@ -2,6 +2,7 @@
 
 package com.solomonprime.android
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
@@ -75,6 +76,10 @@ class SecurePrefs(context: Context) {
   private val _gatewayToken =
     MutableStateFlow(prefs.getString("gateway.manual.token", "") ?: "")
   val gatewayToken: StateFlow<String> = _gatewayToken
+
+  private val _onboardingCompleted =
+    MutableStateFlow(prefs.getBoolean("onboarding.completed", true))
+  val onboardingCompleted: StateFlow<Boolean> = _onboardingCompleted
 
   private val _lastDiscoveredStableId =
     MutableStateFlow(
@@ -188,6 +193,15 @@ class SecurePrefs(context: Context) {
     prefs.edit { putString(key, password.trim()) }
   }
 
+  fun setGatewayPassword(password: String) {
+    saveGatewayPassword(password)
+  }
+
+  fun setOnboardingCompleted(completed: Boolean) {
+    prefs.edit { putBoolean("onboarding.completed", completed) }
+    _onboardingCompleted.value = completed
+  }
+
   fun loadGatewayTlsFingerprint(stableId: String): String? {
     val key = "gateway.tls.$stableId"
     return prefs.getString(key, null)?.trim()?.takeIf { it.isNotEmpty() }
@@ -204,6 +218,12 @@ class SecurePrefs(context: Context) {
 
   fun putString(key: String, value: String) {
     prefs.edit { putString(key, value) }
+  }
+
+  // The KTX wrapper discards the synchronous commit result.
+  @SuppressLint("UseKtx")
+  fun commitString(key: String, value: String): Boolean {
+    return prefs.edit().putString(key, value).commit()
   }
 
   fun remove(key: String) {
@@ -277,14 +297,19 @@ class SecurePrefs(context: Context) {
   }
 
   private fun loadVoiceWakeMode(): VoiceWakeMode {
+    // One-time migration off legacy auto-foreground mic loop; user can re-enable explicitly.
+    if (!prefs.getBoolean("voiceWake.optInDefaultV2", false)) {
+      prefs.edit {
+        putBoolean("voiceWake.optInDefaultV2", true)
+        putString(voiceWakeModeKey, VoiceWakeMode.Off.rawValue)
+      }
+      return VoiceWakeMode.Off
+    }
     val raw = prefs.getString(voiceWakeModeKey, null)
     val resolved = VoiceWakeMode.fromRawValue(raw)
-
-    // Default ON (foreground) when unset.
     if (raw.isNullOrBlank()) {
       prefs.edit { putString(voiceWakeModeKey, resolved.rawValue) }
     }
-
     return resolved
   }
 

@@ -40,6 +40,13 @@ class GatewayConfigResolverTest {
   }
 
   @Test
+  fun resolveScannedSetupCodeRejectsInvalidBase64Characters() {
+    val valid = encodeSetupCode("""{"url":"wss://gateway.example:18789"}""")
+    assertNull(resolveScannedSetupCode("$valid!"))
+    assertNull(resolveScannedSetupCode("${valid.take(4)} ${valid.drop(4)}"))
+  }
+
+  @Test
   fun resolveScannedSetupCodeRejectsJsonWithInvalidSetupCode() {
     val qrJson = """{"setupCode":"invalid"}"""
     val resolved = resolveScannedSetupCode(qrJson)

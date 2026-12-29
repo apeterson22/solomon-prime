@@ -1,6 +1,7 @@
 package com.solomonprime.android.ui
 
 import android.annotation.SuppressLint
+import android.os.Build
 import android.util.Log
 import android.view.View
 import android.webkit.ConsoleMessage
@@ -21,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
+import androidx.annotation.RequiresApi
 import com.solomonprime.android.MainViewModel
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -95,6 +97,7 @@ fun CanvasScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
               viewModel.canvas.onPageFinished()
             }
 
+            @RequiresApi(Build.VERSION_CODES.O)
             override fun onRenderProcessGone(
               view: WebView,
               detail: android.webkit.RenderProcessGoneDetail,

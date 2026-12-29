@@ -1,6 +1,7 @@
 package com.solomonprime.android.ui
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import com.solomonprime.android.BuildConfig
 import com.solomonprime.android.LocationMode
 import com.solomonprime.android.MainViewModel
@@ -190,7 +192,8 @@ fun SettingsSheet(viewModel: MainViewModel) {
         viewModel.setLocationMode(requestedMode)
         if (requestedMode == LocationMode.Always) {
           val backgroundOk =
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+              ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
               PackageManager.PERMISSION_GRANTED
           if (!backgroundOk) {
             openAppSettings(context)
@@ -248,7 +251,8 @@ fun SettingsSheet(viewModel: MainViewModel) {
       viewModel.setLocationMode(targetMode)
       if (targetMode == LocationMode.Always) {
         val backgroundOk =
-          ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+          Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
         if (!backgroundOk) {
           openAppSettings(context)
@@ -300,7 +304,7 @@ fun SettingsSheet(viewModel: MainViewModel) {
       val isLikelyIp = it.any { ch -> ch == '.' } && it.all { ch -> ch.isDigit() || ch == '.' }
       val scheme = if (manualTls || !isLikelyIp) "https" else "http"
       val key = mainSessionKey.trim().ifEmpty { "main" }
-      Uri.parse("$scheme://$it").buildUpon()
+      "$scheme://$it".toUri().buildUpon()
         .appendQueryParameter("session", key)
         .appendQueryParameter("sessionKey", key)
         .build()
@@ -310,12 +314,11 @@ fun SettingsSheet(viewModel: MainViewModel) {
   fun openInBrave(url: String?) {
     val target = url?.trim().orEmpty()
     if (target.isEmpty()) return
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(target)).apply { setPackage("com.brave.browser") }
-    val canOpen = intent.resolveActivity(context.packageManager) != null
-    if (canOpen) {
+    val intent = Intent(Intent.ACTION_VIEW, target.toUri()).apply { setPackage("com.brave.browser") }
+    try {
       context.startActivity(intent)
-    } else {
-      context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+    } catch (_: ActivityNotFoundException) {
+      context.startActivity(Intent(Intent.ACTION_VIEW, target.toUri()))
     }
   }
 

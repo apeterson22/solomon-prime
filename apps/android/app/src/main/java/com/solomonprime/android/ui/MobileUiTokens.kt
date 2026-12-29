@@ -6,35 +6,110 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.solomonprime.android.R
 
+/**
+ * SolomonPrime @tactical_cyan_hud Mobile Design Tokens (synchronized with ui/src/styles/design-tokens.css).
+ * Replaces legacy light/red/LCARS palettes across all Android Compose views & Tricorder Prime modules.
+ */
+object SolomonPrimeTokens {
+  // Canonical palette hex values
+  const val HEX_OBSIDIAN = "#060B12"
+  const val HEX_SLATE_GLASS = "#0D1924"
+  const val HEX_CYAN = "#00E5FF"
+  const val HEX_STEEL_BLUE = "#5B738C"
+  const val HEX_STATUS_MINT = "#5CC896"
+  const val HEX_STATUS_WARN = "#FFB020"
+  const val HEX_STATUS_ERROR = "#FF3B5C"
+
+  val Obsidian = Color(0xFF060B12)
+  val ObsidianPure = Color(0xFF000000)
+  val SlateGlass = Color(0xFF0D1924)
+  val SlateGlassElevated = Color(0xE00D1924)
+  val Cyan = Color(0xFF00E5FF)
+  val CyanSoft = Color(0x3300E5FF)
+  val CyanHairline = Color(0x8C00E5FF)
+  val SteelBlue = Color(0xFF5B738C)
+  val SteelHairline = Color(0x575B738C)
+  val StatusMint = Color(0xFF5CC896)
+  val StatusMintSoft = Color(0x245CC896)
+  val StatusWarn = Color(0xFFFFB020)
+  val StatusWarnSoft = Color(0x24FFB020)
+  val StatusError = Color(0xFFFF3B5C)
+  val StatusErrorSoft = Color(0x26FF3B5C)
+  val TextPrimary = Color(0xFFE6F1FF)
+  val TextSecondary = Color(0xFF9BB2C9)
+  val TextMuted = Color(0xFF6F87A0)
+
+  val CornerRadiusSharp = 2.dp
+  val TickSize = 4.dp
+  val BorderHairline = 1.dp
+
+  val HeadingFontFamily: FontFamily =
+    FontFamily(
+      Font(resId = R.font.manrope_600_semibold, weight = FontWeight.SemiBold),
+      Font(resId = R.font.manrope_700_bold, weight = FontWeight.Bold),
+    )
+
+  val MonoTabularFontFamily: FontFamily = FontFamily.Monospace
+
+  val SectionHeadingStyle =
+    TextStyle(
+      fontFamily = HeadingFontFamily,
+      fontWeight = FontWeight.SemiBold,
+      fontSize = 13.sp,
+      lineHeight = 16.sp,
+      letterSpacing = 1.4.sp,
+    )
+
+  val TabularReadoutStyle =
+    TextStyle(
+      fontFamily = MonoTabularFontFamily,
+      fontWeight = FontWeight.Medium,
+      fontSize = 13.sp,
+      lineHeight = 18.sp,
+      fontFeatureSettings = "tnum",
+    )
+
+  val TabularMetricLargeStyle =
+    TextStyle(
+      fontFamily = MonoTabularFontFamily,
+      fontWeight = FontWeight.Bold,
+      fontSize = 20.sp,
+      lineHeight = 24.sp,
+      fontFeatureSettings = "tnum",
+    )
+}
+
+// Legacy semantic token bindings mapped strictly to @tactical_cyan_hud (zero white/red leftovers)
 internal val mobileBackgroundGradient =
   Brush.verticalGradient(
     listOf(
-      Color(0xFFFFFFFF),
-      Color(0xFFF7F8FA),
-      Color(0xFFEFF1F5),
+      SolomonPrimeTokens.Obsidian,
+      SolomonPrimeTokens.SlateGlass,
+      SolomonPrimeTokens.Obsidian,
     ),
   )
 
-internal val mobileSurface = Color(0xFFF6F7FA)
-internal val mobileSurfaceStrong = Color(0xFFECEEF3)
-internal val mobileBorder = Color(0xFFE5E7EC)
-internal val mobileBorderStrong = Color(0xFFD6DAE2)
-internal val mobileText = Color(0xFF17181C)
-internal val mobileTextSecondary = Color(0xFF5D6472)
-internal val mobileTextTertiary = Color(0xFF99A0AE)
-internal val mobileAccent = Color(0xFF1D5DD8)
-internal val mobileAccentSoft = Color(0xFFECF3FF)
-internal val mobileSuccess = Color(0xFF2F8C5A)
-internal val mobileSuccessSoft = Color(0xFFEEF9F3)
-internal val mobileWarning = Color(0xFFC8841A)
-internal val mobileWarningSoft = Color(0xFFFFF8EC)
-internal val mobileDanger = Color(0xFFD04B4B)
-internal val mobileDangerSoft = Color(0xFFFFF2F2)
-internal val mobileCodeBg = Color(0xFF15171B)
-internal val mobileCodeText = Color(0xFFE8EAEE)
+internal val mobileSurface = SolomonPrimeTokens.SlateGlass
+internal val mobileSurfaceStrong = SolomonPrimeTokens.SlateGlassElevated
+internal val mobileBorder = SolomonPrimeTokens.SteelHairline
+internal val mobileBorderStrong = SolomonPrimeTokens.CyanHairline
+internal val mobileText = SolomonPrimeTokens.TextPrimary
+internal val mobileTextSecondary = SolomonPrimeTokens.TextSecondary
+internal val mobileTextTertiary = SolomonPrimeTokens.TextMuted
+internal val mobileAccent = SolomonPrimeTokens.Cyan
+internal val mobileAccentSoft = SolomonPrimeTokens.CyanSoft
+internal val mobileSuccess = SolomonPrimeTokens.StatusMint
+internal val mobileSuccessSoft = SolomonPrimeTokens.StatusMintSoft
+internal val mobileWarning = SolomonPrimeTokens.StatusWarn
+internal val mobileWarningSoft = SolomonPrimeTokens.StatusWarnSoft
+internal val mobileDanger = SolomonPrimeTokens.StatusError
+internal val mobileDangerSoft = SolomonPrimeTokens.StatusErrorSoft
+internal val mobileCodeBg = SolomonPrimeTokens.Obsidian
+internal val mobileCodeText = SolomonPrimeTokens.TextPrimary
 
 internal val mobileFontFamily =
   FontFamily(
@@ -46,61 +121,63 @@ internal val mobileFontFamily =
 
 internal val mobileTitle1 =
   TextStyle(
-    fontFamily = mobileFontFamily,
+    fontFamily = SolomonPrimeTokens.HeadingFontFamily,
     fontWeight = FontWeight.SemiBold,
-    fontSize = 24.sp,
-    lineHeight = 30.sp,
-    letterSpacing = (-0.5).sp,
+    fontSize = 22.sp,
+    lineHeight = 28.sp,
+    letterSpacing = 1.2.sp,
   )
 
 internal val mobileTitle2 =
   TextStyle(
-    fontFamily = mobileFontFamily,
+    fontFamily = SolomonPrimeTokens.HeadingFontFamily,
     fontWeight = FontWeight.SemiBold,
-    fontSize = 20.sp,
-    lineHeight = 26.sp,
-    letterSpacing = (-0.3).sp,
+    fontSize = 18.sp,
+    lineHeight = 24.sp,
+    letterSpacing = 1.0.sp,
   )
 
 internal val mobileHeadline =
   TextStyle(
-    fontFamily = mobileFontFamily,
+    fontFamily = SolomonPrimeTokens.HeadingFontFamily,
     fontWeight = FontWeight.SemiBold,
-    fontSize = 16.sp,
-    lineHeight = 22.sp,
-    letterSpacing = (-0.1).sp,
+    fontSize = 15.sp,
+    lineHeight = 20.sp,
+    letterSpacing = 0.8.sp,
   )
 
 internal val mobileBody =
   TextStyle(
     fontFamily = mobileFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 15.sp,
-    lineHeight = 22.sp,
+    fontWeight = FontWeight.Normal,
+    fontSize = 14.sp,
+    lineHeight = 20.sp,
   )
 
 internal val mobileCallout =
   TextStyle(
     fontFamily = mobileFontFamily,
     fontWeight = FontWeight.Medium,
-    fontSize = 14.sp,
-    lineHeight = 20.sp,
+    fontSize = 13.sp,
+    lineHeight = 18.sp,
   )
 
 internal val mobileCaption1 =
   TextStyle(
-    fontFamily = mobileFontFamily,
+    fontFamily = SolomonPrimeTokens.MonoTabularFontFamily,
     fontWeight = FontWeight.Medium,
-    fontSize = 12.sp,
-    lineHeight = 16.sp,
-    letterSpacing = 0.2.sp,
+    fontSize = 11.sp,
+    lineHeight = 15.sp,
+    letterSpacing = 0.4.sp,
+    fontFeatureSettings = "tnum",
   )
 
 internal val mobileCaption2 =
   TextStyle(
-    fontFamily = mobileFontFamily,
+    fontFamily = SolomonPrimeTokens.MonoTabularFontFamily,
     fontWeight = FontWeight.Medium,
-    fontSize = 11.sp,
+    fontSize = 10.sp,
     lineHeight = 14.sp,
-    letterSpacing = 0.4.sp,
+    letterSpacing = 0.6.sp,
+    fontFeatureSettings = "tnum",
   )

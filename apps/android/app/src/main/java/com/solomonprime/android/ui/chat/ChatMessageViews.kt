@@ -224,7 +224,7 @@ private fun bubbleStyle(role: String): ChatBubbleStyle {
     else ->
       ChatBubbleStyle(
         alignEnd = false,
-        containerColor = Color.White,
+        containerColor = com.solomonprime.android.ui.SolomonPrimeTokens.SlateGlass,
         borderColor = mobileBorderStrong,
         roleColor = mobileTextSecondary,
       )
@@ -263,7 +263,7 @@ private fun ChatBase64Image(base64: String, mimeType: String?) {
     Surface(
       shape = RoundedCornerShape(10.dp),
       border = BorderStroke(1.dp, mobileBorder),
-      color = Color.White,
+      color = com.solomonprime.android.ui.SolomonPrimeTokens.SlateGlass,
       modifier = Modifier.fillMaxWidth(),
     ) {
       Image(

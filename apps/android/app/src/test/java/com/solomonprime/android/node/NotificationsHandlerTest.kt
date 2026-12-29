@@ -1,6 +1,8 @@
 package com.solomonprime.android.node
 
 import android.content.Context
+import android.content.ComponentName
+import android.provider.Settings
 import com.solomonprime.android.gateway.GatewaySession
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -18,9 +20,23 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class NotificationsHandlerTest {
+  @Test
+  @Config(sdk = [24, 26])
+  fun legacyListenerAccessRequiresTheExactService() {
+    val context = appContext()
+    val own = ComponentName(context, DeviceNotificationListenerService::class.java).flattenToString()
+    Settings.Secure.putString(context.contentResolver, "enabled_notification_listeners", "")
+    assertFalse(DeviceNotificationListenerService.isAccessEnabled(context))
+    Settings.Secure.putString(context.contentResolver, "enabled_notification_listeners", "${context.packageName}/.OtherService")
+    assertFalse(DeviceNotificationListenerService.isAccessEnabled(context))
+    Settings.Secure.putString(context.contentResolver, "enabled_notification_listeners", own)
+    assertTrue(DeviceNotificationListenerService.isAccessEnabled(context))
+  }
+
   @Test
   fun notificationsListReturnsStatusPayloadWhenDisabled() =
     runTest {

@@ -2,12 +2,13 @@ package com.solomonprime.android.gateway
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.DnsResolver
 import android.net.NetworkCapabilities
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.Build
 import android.os.CancellationSignal
 import android.util.Log
+import androidx.annotation.RequiresApi
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.nio.ByteBuffer
@@ -50,7 +51,6 @@ class GatewayDiscovery(
 ) {
   private val nsd = context.getSystemService(NsdManager::class.java)
   private val connectivity = context.getSystemService(ConnectivityManager::class.java)
-  private val dns = DnsResolver.getInstance()
   private val serviceType = "_solomonprime-gw._tcp."
   private val wideAreaDomain = System.getenv("SOLOMONPRIME_WIDE_AREA_DOMAIN")
   private val logTag = "SolomonPrime/GatewayDiscovery"
@@ -439,28 +439,42 @@ class GatewayDiscovery(
     }
   }
 
-  private suspend fun rawQuery(network: android.net.Network?, wireQuery: ByteArray): ByteArray =
-    suspendCancellableCoroutine { cont ->
-      val signal = CancellationSignal()
-      cont.invokeOnCancellation { signal.cancel() }
-
-      dns.rawQuery(
-        network,
-        wireQuery,
-        DnsResolver.FLAG_EMPTY,
-        dnsExecutor,
-        signal,
-        object : DnsResolver.Callback<ByteArray> {
-          override fun onAnswer(answer: ByteArray, rcode: Int) {
-            cont.resume(answer)
-          }
-
-          override fun onError(error: DnsResolver.DnsException) {
-            cont.resumeWithException(error)
-          }
-        },
-      )
+  private suspend fun rawQuery(network: android.net.Network?, wireQuery: ByteArray): ByteArray {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+      throw IOException("android.net.DnsResolver requires API 29+; falling back to DNS resolver")
     }
+    return Api29DnsResolverBridge.rawQuery(network, wireQuery, dnsExecutor)
+  }
+
+  @RequiresApi(Build.VERSION_CODES.Q)
+  private object Api29DnsResolverBridge {
+    suspend fun rawQuery(
+      network: android.net.Network?,
+      wireQuery: ByteArray,
+      executor: Executor,
+    ): ByteArray =
+      suspendCancellableCoroutine { cont ->
+        val signal = CancellationSignal()
+        cont.invokeOnCancellation { signal.cancel() }
+
+        android.net.DnsResolver.getInstance().rawQuery(
+          network,
+          wireQuery,
+          android.net.DnsResolver.FLAG_EMPTY,
+          executor,
+          signal,
+          object : android.net.DnsResolver.Callback<ByteArray> {
+            override fun onAnswer(answer: ByteArray, rcode: Int) {
+              cont.resume(answer)
+            }
+
+            override fun onError(error: android.net.DnsResolver.DnsException) {
+              cont.resumeWithException(error)
+            }
+          },
+        )
+      }
+  }
 
   private fun txtValue(records: List<TXTRecord>, key: String): String? {
     val prefix = "$key="

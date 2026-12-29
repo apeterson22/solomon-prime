@@ -1,13 +1,13 @@
 package com.solomonprime.android.ui
 
 import androidx.core.net.toUri
-import java.util.Base64
 import java.util.Locale
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
+import okio.ByteString.Companion.decodeBase64
 
 internal data class GatewayEndpointConfig(
   val host: String,
@@ -100,7 +100,8 @@ internal fun decodeGatewaySetupCode(rawInput: String): GatewaySetupCode? {
       }
 
   return try {
-    val decoded = String(Base64.getDecoder().decode(padded), Charsets.UTF_8)
+    if (!padded.matches(Regex("[A-Za-z0-9+/]*={0,2}"))) return null
+    val decoded = String(padded.decodeBase64()?.toByteArray() ?: return null, Charsets.UTF_8)
     val obj = parseJsonObject(decoded) ?: return null
     val url = jsonField(obj, "url").orEmpty()
     if (url.isEmpty()) return null

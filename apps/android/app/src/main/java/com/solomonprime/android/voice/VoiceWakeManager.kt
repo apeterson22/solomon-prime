@@ -38,6 +38,7 @@ class VoiceWakeManager(
   private var restartJob: Job? = null
   private var lastDispatched: String? = null
   private var stopRequested = false
+  private var consecutiveErrors = 0
 
   fun setTriggerWords(words: List<String>) {
     triggerWords = words
@@ -124,6 +125,7 @@ class VoiceWakeManager(
   private val listener =
     object : RecognitionListener {
       override fun onReadyForSpeech(params: Bundle?) {
+        consecutiveErrors = 0
         _statusText.value = "Listening"
       }
 
@@ -146,6 +148,11 @@ class VoiceWakeManager(
           _statusText.value = "Microphone permission required"
           return
         }
+        val isHardError =
+          error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+        if (isHardError) {
+          consecutiveErrors++
+        }
 
         _statusText.value =
           when (error) {
@@ -159,7 +166,13 @@ class VoiceWakeManager(
             SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Listening"
             else -> "Speech error ($error)"
           }
-        scheduleRestart(delayMs = 600)
+        // Circuit breaker: stop hammering the mic if speech recognition repeatedly fails
+        if (consecutiveErrors >= 3) {
+          stopRequested = true
+          _statusText.value = "Paused (mic recognizer error)"
+          return
+        }
+        scheduleRestart(delayMs = if (isHardError) 2_500L else 800L)
       }
 
       override fun onResults(results: Bundle?) {

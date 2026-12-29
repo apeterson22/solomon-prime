@@ -1,0 +1,918 @@
+package com.solomonprime.android.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.solomonprime.android.BuildConfig
+import com.solomonprime.android.edge.AllowlistedRootAction
+import com.solomonprime.android.edge.RootedEdgeController
+import com.solomonprime.android.tricorder.BleRingGattClient
+import com.solomonprime.android.tricorder.BleRingGattState
+import com.solomonprime.android.tricorder.BleMetadataAndContactMapper
+import com.solomonprime.android.tricorder.EmSpectrumSnapshot
+import com.solomonprime.android.tricorder.FoldablePosture
+import com.solomonprime.android.tricorder.ManualReferenceStore
+import com.solomonprime.android.tricorder.TricorderLiveTelemetry
+import com.solomonprime.android.tricorder.TricorderSensorController
+import com.solomonprime.android.tricorder.WifiThrottleState
+import com.solomonprime.android.tricorder.rememberFoldablePosture
+import kotlinx.coroutines.delay
+import java.util.Locale
+
+private enum class TricorderSubDeck(val title: String) {
+  SPECTRUM("EM SPECTRUM"),
+  MAP("MAP"),
+  SENSORS("SENSORS"),
+  EDGE_ROOT("EDGE / HARDWARE"),
+}
+
+private val SHARP_SHAPE = RoundedCornerShape(SolomonPrimeTokens.CornerRadiusSharp)
+
+/** Draws 4dp industrial cyan corner bracket ticks on primary HUD cards (zero heavy blur). */
+private fun Modifier.hudCornerTicks(color: Color = SolomonPrimeTokens.Cyan): Modifier =
+  this.drawBehind {
+    val tick = 4.dp.toPx()
+    val stroke = 1.25.dp.toPx()
+    // Top-left
+    drawLine(color, Offset(0f, 0f), Offset(tick, 0f), stroke)
+    drawLine(color, Offset(0f, 0f), Offset(0f, tick), stroke)
+    // Top-right
+    drawLine(color, Offset(size.width, 0f), Offset(size.width - tick, 0f), stroke)
+    drawLine(color, Offset(size.width, 0f), Offset(size.width, tick), stroke)
+    // Bottom-left
+    drawLine(color, Offset(0f, size.height), Offset(tick, size.height), stroke)
+    drawLine(color, Offset(0f, size.height), Offset(0f, size.height - tick), stroke)
+    // Bottom-right
+    drawLine(color, Offset(size.width, size.height), Offset(size.width - tick, size.height), stroke)
+    drawLine(color, Offset(size.width, size.height), Offset(size.width, size.height - tick), stroke)
+  }
+
+/**
+ * Ported Tricorder Prime mobile UX (segmented scan deck, sweeping live FFT spectrum,
+ * passive Wi-Fi/BLE channel survey, native sensor fusion, foldable tabletop/flex adaptation,
+ * AMOLED burn-in safe mode, and allowlisted libsu edge controls) styled strictly in
+ * SolomonPrime @tactical_cyan_hud tokens.
+ */
+@Composable
+fun TricorderDeckScreen(
+  amoledSafeMode: Boolean,
+  onAmoledSafeModeChange: (Boolean) -> Unit,
+  controller: TricorderSensorController,
+  ringGatt: BleRingGattClient,
+  modifier: Modifier = Modifier,
+  initialMap: Boolean = false,
+  manualReferences: ManualReferenceStore? = null,
+) {
+  val telemetry by controller.telemetry.collectAsState()
+  val ringState by ringGatt.state.collectAsState()
+  val posture = rememberFoldablePosture()
+
+  var activeSubDeck by remember(initialMap) {
+    mutableStateOf(if (initialMap) TricorderSubDeck.MAP else TricorderSubDeck.SPECTRUM)
+  }
+  var pixelShiftStep by remember { mutableIntStateOf(0) }
+  var rootApprovalId by remember { mutableStateOf("") }
+  var rootReviewNote by remember { mutableStateOf("") }
+  var rootActionStatus by remember { mutableStateOf("ROOT POLICY: EDGE_ROOT_FEATURES_ENABLED=false") }
+
+  val rootedController = remember {
+    RootedEdgeController(
+      rootedProfileEnabled = BuildConfig.ROOTED_EDGE_PROFILE,
+      backendRootFeaturesEnabled = BuildConfig.EDGE_ROOT_FEATURES_ENABLED_DEFAULT,
+    )
+  }
+
+  // Periodic subtle AMOLED burn-in pixel shift (2dp-4dp drift every 60s when AMOLED safe mode is ON)
+  LaunchedEffect(amoledSafeMode) {
+    if (!amoledSafeMode) {
+      pixelShiftStep = 0
+      return@LaunchedEffect
+    }
+    while (true) {
+      delay(60_000L)
+      pixelShiftStep = (pixelShiftStep + 1) % 6
+    }
+  }
+
+  val shiftOffsets = remember {
+    listOf(0 to 0, 2 to 0, 4 to 2, 2 to 4, 0 to 2, -2 to 0)
+  }
+  val (shiftX, shiftY) = if (amoledSafeMode) shiftOffsets[pixelShiftStep] else (0 to 0)
+  val canvasBg = if (amoledSafeMode) SolomonPrimeTokens.ObsidianPure else SolomonPrimeTokens.Obsidian
+
+  Column(
+    modifier =
+      modifier
+        .fillMaxSize()
+        .background(canvasBg)
+        .offset(x = shiftX.dp, y = shiftY.dp)
+        .padding(12.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    // Segmented Tricorder header + Falcor contract status pill + posture badge
+    HudDeckCard {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column(modifier = Modifier.weight(1f)) {
+          Text(
+            text = "SOLOMONPRIME // TRICORDER DECK",
+            style = SolomonPrimeTokens.SectionHeadingStyle,
+            color = SolomonPrimeTokens.Cyan,
+          )
+          Text(
+            text = "PROFILE: ${BuildConfig.PROFILE_ID.uppercase(Locale.US)} | POSTURE: ${posture.name} | SENSORS: ${telemetry.capabilities.totalSensorCount}",
+            style = mobileCaption2,
+            color = SolomonPrimeTokens.TextSecondary,
+          )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          Text(text = "OLED SAFE", style = mobileCaption2, color = SolomonPrimeTokens.TextSecondary)
+          Switch(checked = amoledSafeMode, onCheckedChange = onAmoledSafeModeChange)
+        }
+      }
+    }
+
+    if (!initialMap) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        TricorderSubDeck.entries.filter { it != TricorderSubDeck.MAP }.forEach { tab ->
+          val selected = activeSubDeck == tab
+          Surface(
+            modifier = Modifier.weight(1f).clickable { activeSubDeck = tab },
+            shape = SHARP_SHAPE,
+            color = if (selected) SolomonPrimeTokens.CyanSoft else SolomonPrimeTokens.SlateGlass,
+            border = BorderStroke(
+              SolomonPrimeTokens.BorderHairline,
+              if (selected) SolomonPrimeTokens.Cyan else SolomonPrimeTokens.SteelHairline,
+            ),
+          ) {
+            Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+              Text(
+                text = tab.title,
+                style = SolomonPrimeTokens.SectionHeadingStyle,
+                color = if (selected) SolomonPrimeTokens.Cyan else SolomonPrimeTokens.TextSecondary,
+              )
+            }
+          }
+        }
+      }
+    } else if (activeSubDeck != TricorderSubDeck.MAP) {
+      Text(
+        text = "BACK TO MAP",
+        modifier = Modifier.clickable { activeSubDeck = TricorderSubDeck.MAP }.padding(vertical = 8.dp),
+        style = mobileCaption1,
+        color = SolomonPrimeTokens.Cyan,
+      )
+    }
+
+    // Adaptive content region (splits neatly on Foldable TABLETOP/BOOK_FLEX posture)
+    val contentModifier = Modifier.weight(1f).fillMaxWidth()
+    when (activeSubDeck) {
+      TricorderSubDeck.SPECTRUM -> {
+        if (posture == FoldablePosture.BOOK_FLEX) {
+          Row(modifier = contentModifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(modifier = Modifier.weight(1f)) {
+              EmSpectrumSweepPanel(
+                em = telemetry.emSpectrum,
+                onScanWifi = { controller.triggerPassiveSafeWifiScan() },
+                onToggleBle = { controller.setBleScanEnabled(!telemetry.bleScanEnabled) },
+                bleActive = telemetry.bleScanEnabled,
+                onToggleSensors = { controller.setSensorReadingsEnabled(!telemetry.sensorReadingsEnabled) },
+                sensorsActive = telemetry.sensorReadingsEnabled,
+              )
+            }
+            Box(modifier = Modifier.weight(1f)) {
+              RfSignalsListPanel(
+                em = telemetry.emSpectrum,
+                onConnectBleDevice = { addr, label ->
+                  if (addr.isNotBlank()) {
+                    ringGatt.connectAndInspect(addr, label)
+                    activeSubDeck = TricorderSubDeck.SENSORS
+                  }
+                },
+              )
+            }
+          }
+        } else {
+          Column(modifier = contentModifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            EmSpectrumSweepPanel(
+              em = telemetry.emSpectrum,
+              onScanWifi = { controller.triggerPassiveSafeWifiScan() },
+              onToggleBle = { controller.setBleScanEnabled(!telemetry.bleScanEnabled) },
+              bleActive = telemetry.bleScanEnabled,
+              onToggleSensors = { controller.setSensorReadingsEnabled(!telemetry.sensorReadingsEnabled) },
+              sensorsActive = telemetry.sensorReadingsEnabled,
+            )
+            Box(modifier = Modifier.weight(1f)) {
+              RfSignalsListPanel(
+                em = telemetry.emSpectrum,
+                onConnectBleDevice = { addr, label ->
+                  if (addr.isNotBlank()) {
+                    ringGatt.connectAndInspect(addr, label)
+                    activeSubDeck = TricorderSubDeck.SENSORS
+                  }
+                },
+              )
+            }
+          }
+        }
+      }
+
+      TricorderSubDeck.MAP -> {
+        Column(modifier = contentModifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          SpatialSurveyPanel(
+            wifiCount = telemetry.emSpectrum.wifiObservations.size,
+            bleCount = telemetry.emSpectrum.bleObservations.size,
+            onScanWifi = { controller.triggerPassiveSafeWifiScan() },
+            onToggleBle = { controller.setBleScanEnabled(!telemetry.bleScanEnabled) },
+            bleActive = telemetry.bleScanEnabled,
+            manualReferences = manualReferences,
+            telemetry = telemetry,
+            onToggleSensors = { controller.setSensorReadingsEnabled(!telemetry.sensorReadingsEnabled) },
+            onCalibrateAltitude = { controller.calibrateRelativeAltitude() },
+          )
+          Box(modifier = Modifier.weight(1f)) {
+            RfSignalsListPanel(
+              em = telemetry.emSpectrum,
+              onConnectBleDevice = { address, label ->
+                if (address.isNotBlank()) {
+                  ringGatt.connectAndInspect(address, label)
+                  activeSubDeck = TricorderSubDeck.SENSORS
+                }
+              },
+            )
+          }
+        }
+      }
+
+      TricorderSubDeck.SENSORS -> {
+        SensorsFusionPanel(
+          telemetry = telemetry,
+          ringState = ringState,
+          onDisconnectRing = { ringGatt.disconnect() },
+          onSaveContactAlias = { addr, contactName -> controller.assignBleContactAlias(addr, contactName) },
+          onToggleAmbientDb = { controller.setAmbientDbEnabled(!telemetry.ambientAudioEnabled) },
+          onToggleSensors = { controller.setSensorReadingsEnabled(!telemetry.sensorReadingsEnabled) },
+          onTestChime = { controller.speakChimeAlert("Tricorder sensor telemetry nominal.") },
+          modifier = contentModifier,
+        )
+      }
+
+      TricorderSubDeck.EDGE_ROOT -> {
+        EdgeHardwareAndRootPanel(
+          telemetry = telemetry,
+          approvalId = rootApprovalId,
+          onApprovalIdChange = { rootApprovalId = it },
+          reviewNote = rootReviewNote,
+          onReviewNoteChange = { rootReviewNote = it },
+          statusText = rootActionStatus,
+          onRunRootAction = { action ->
+            val res = rootedController.executeAllowlisted(action, rootApprovalId, rootReviewNote)
+            rootActionStatus =
+              if (res.ok) {
+                "OK [${action.name}]: ${res.outputLines.joinToString(" | ").ifBlank { "DONE" }}"
+              } else {
+                "BLOCKED [${action.name}]: ${res.errorMessage}"
+              }
+          },
+          modifier = contentModifier,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun SpatialSurveyPanel(
+  wifiCount: Int,
+  bleCount: Int,
+  onScanWifi: () -> Unit,
+  onToggleBle: () -> Unit,
+  bleActive: Boolean,
+  manualReferences: ManualReferenceStore?,
+  telemetry: TricorderLiveTelemetry,
+  onToggleSensors: () -> Unit,
+  onCalibrateAltitude: () -> Boolean,
+) {
+  var calibrationMessage by remember { mutableStateOf("") }
+  HudDeckCard {
+    Text("SPATIAL SURVEY // NO POSITION FIX", style = SolomonPrimeTokens.SectionHeadingStyle, color = SolomonPrimeTokens.Cyan)
+    Text(
+      "Wi-Fi: $wifiCount  |  BLE: $bleCount  |  Positions unknown",
+      style = SolomonPrimeTokens.TabularReadoutStyle,
+      color = SolomonPrimeTokens.TextPrimary,
+    )
+    Text(
+      "Signal strength alone cannot locate or identify devices, people, or animals. Calibrated ranging and anchors are required.",
+      style = mobileCaption2,
+      color = SolomonPrimeTokens.StatusWarn,
+    )
+    Canvas(
+      modifier = Modifier.fillMaxWidth().height(54.dp).background(SolomonPrimeTokens.Obsidian, SHARP_SHAPE),
+    ) {
+      val radius = size.minDimension * 0.4f
+      for (fraction in listOf(0.35f, 0.7f, 1f)) {
+        drawCircle(SolomonPrimeTokens.SteelBlue, radius * fraction, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+      }
+      drawLine(SolomonPrimeTokens.Cyan, Offset(center.x - 6.dp.toPx(), center.y), Offset(center.x + 6.dp.toPx(), center.y))
+      drawLine(SolomonPrimeTokens.Cyan, Offset(center.x, center.y - 6.dp.toPx()), Offset(center.x, center.y + 6.dp.toPx()))
+    }
+    Text("CALIBRATION GRAPHIC · NO TARGETS PLOTTED", style = mobileCaption2, color = SolomonPrimeTokens.TextSecondary)
+    if (manualReferences != null) {
+      ManualReferenceControls(manualReferences)
+    }
+    WifiRttControls()
+    val altitudeStatus = when {
+      !telemetry.capabilities.hasBarometer -> "BAROMETER UNAVAILABLE"
+      !telemetry.sensorReadingsEnabled -> "BAROMETER DISABLED"
+      telemetry.pressureHpa == null -> "WAITING FOR PRESSURE"
+      telemetry.relativeAltitudeMeters == null -> "RELATIVE ALTITUDE NOT CALIBRATED"
+      else -> String.format(Locale.US, "RELATIVE ALTITUDE ~%.1f m", telemetry.relativeAltitudeMeters)
+    }
+    Text(altitudeStatus, style = mobileCaption2, color = SolomonPrimeTokens.TextSecondary)
+    Text(
+      "Pressure altitude is approximate; drift and uncertainty are not measured.",
+      style = mobileCaption2,
+      color = SolomonPrimeTokens.StatusWarn,
+    )
+    if (calibrationMessage.isNotEmpty()) {
+      Text(calibrationMessage, style = mobileCaption2, color = SolomonPrimeTokens.StatusWarn)
+    }
+    if (telemetry.capabilities.hasBarometer) {
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+          if (telemetry.sensorReadingsEnabled) "STOP SENSORS" else "ENABLE SENSORS",
+          modifier = Modifier.clickable {
+            calibrationMessage = ""
+            onToggleSensors()
+          }.padding(vertical = 6.dp),
+          style = mobileCaption2,
+          color = SolomonPrimeTokens.Cyan,
+        )
+        if (telemetry.sensorReadingsEnabled && telemetry.pressureHpa != null) {
+          Text(
+            "SET ALTITUDE BASELINE",
+            modifier = Modifier.clickable {
+              calibrationMessage = if (onCalibrateAltitude()) "" else "No fresh pressure reading; wait for a sensor update."
+            }.padding(vertical = 6.dp),
+            style = mobileCaption2,
+            color = SolomonPrimeTokens.Cyan,
+          )
+        }
+      }
+    }
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Text(
+        "SCAN WI-FI",
+        modifier = Modifier.clickable(onClick = onScanWifi).padding(vertical = 10.dp),
+        style = mobileCaption1,
+        color = SolomonPrimeTokens.Cyan,
+      )
+      Text(
+        if (bleActive) "STOP BLE SCAN" else "START BLE SCAN",
+        modifier = Modifier.clickable(onClick = onToggleBle).padding(vertical = 10.dp),
+        style = mobileCaption1,
+        color = SolomonPrimeTokens.Cyan,
+      )
+    }
+  }
+}
+
+@Composable
+private fun HudDeckCard(
+  modifier: Modifier = Modifier,
+  content: @Composable () -> Unit,
+) {
+  Column(
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .background(SolomonPrimeTokens.SlateGlass, SHARP_SHAPE)
+        .border(SolomonPrimeTokens.BorderHairline, SolomonPrimeTokens.SteelHairline, SHARP_SHAPE)
+        .hudCornerTicks()
+        .padding(12.dp),
+  ) {
+    content()
+  }
+}
+
+@Composable
+private fun EmSpectrumSweepPanel(
+  em: EmSpectrumSnapshot,
+  onScanWifi: () -> Unit,
+  onToggleBle: () -> Unit,
+  bleActive: Boolean,
+  onToggleSensors: () -> Unit,
+  sensorsActive: Boolean,
+) {
+  HudDeckCard {
+    Text(
+      if (sensorsActive) "STOP DEVICE SENSORS" else "ENABLE DEVICE SENSORS",
+      modifier = Modifier.clickable(onClick = onToggleSensors).padding(vertical = 8.dp),
+      style = mobileCaption1,
+      color = SolomonPrimeTokens.Cyan,
+    )
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text(
+        text = "EMF SPECTRUM // ${String.format(Locale.US, "%.1f uT", em.emfMagnitudeUt)}",
+        style = SolomonPrimeTokens.SectionHeadingStyle,
+        color = SolomonPrimeTokens.Cyan,
+      )
+      Text(
+        text = "DELTA ${String.format(Locale.US, "%.1f uT", em.emfAnomalyDeltaUt)}",
+        style = SolomonPrimeTokens.TabularReadoutStyle,
+        color = if (em.emfAnomalyDeltaUt > 25f) SolomonPrimeTokens.StatusWarn else SolomonPrimeTokens.StatusMint,
+      )
+    }
+
+    Spacer(modifier = Modifier.height(8.dp))
+
+    // Real-time FFT Canvas bars (#00E5FF peaks over #060B12 obsidian with #5B738C gridlines)
+    Canvas(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .height(92.dp)
+          .background(SolomonPrimeTokens.Obsidian, SHARP_SHAPE)
+          .border(1.dp, SolomonPrimeTokens.SteelHairline, SHARP_SHAPE),
+    ) {
+      // Hairline grid
+      for (i in 1..3) {
+        val y = size.height * (i / 4f)
+        drawLine(SolomonPrimeTokens.SteelHairline, Offset(0f, y), Offset(size.width, y), 1f)
+      }
+      val bins = em.emfFftBins
+      if (bins.isNotEmpty()) {
+        val barW = size.width / bins.size.toFloat()
+        bins.forEachIndexed { idx, mag ->
+          val h = (mag.coerceIn(0.04f, 1f) * (size.height - 8f))
+          drawRect(
+            color = if (mag > 0.78f) SolomonPrimeTokens.StatusWarn else SolomonPrimeTokens.Cyan,
+            topLeft = Offset(idx * barW + 1f, size.height - h),
+            size = Size((barW - 2f).coerceAtLeast(1f), h),
+          )
+        }
+      }
+    }
+
+    Spacer(modifier = Modifier.height(8.dp))
+
+    // External USB/ESP32/Pico/RTL-SDR bridge status (honest standby — never fakes live RF)
+    Text(
+      text = "EXT RF PROBE: ${em.externalProbe.statusMessage}",
+      style = mobileCaption2,
+      color = if (em.externalProbe.connected) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.TextSecondary,
+    )
+
+    val throttleLabel = when (em.wifiThrottleState) {
+      WifiThrottleState.NOMINAL -> "WIFI SCAN: NOMINAL"
+      WifiThrottleState.THROTTLED_PASSIVE_ONLY -> "WIFI THROTTLED (PASSIVE ONLY, ${em.wifiNextScanEligibleInSec}s)"
+      WifiThrottleState.PERMISSION_REQUIRED -> "WIFI SCAN: GRANT LOCATION PERMISSION"
+    }
+    Text(
+      text = "$throttleLabel | APS=${em.wifiObservations.size} | BLE=${em.bleObservations.size}",
+      style = mobileCaption2,
+      color = if (em.wifiThrottleState == WifiThrottleState.NOMINAL) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.StatusWarn,
+    )
+
+    Spacer(modifier = Modifier.height(8.dp))
+
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Surface(
+        modifier = Modifier.weight(1f).clickable(onClick = onScanWifi),
+        shape = SHARP_SHAPE,
+        color = SolomonPrimeTokens.CyanSoft,
+        border = BorderStroke(1.dp, SolomonPrimeTokens.Cyan),
+      ) {
+        Box(modifier = Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+          Text("SCAN WIFI CHANNELS", style = mobileCaption1, color = SolomonPrimeTokens.Cyan)
+        }
+      }
+      Surface(
+        modifier = Modifier.weight(1f).clickable(onClick = onToggleBle),
+        shape = SHARP_SHAPE,
+        color = if (bleActive) SolomonPrimeTokens.StatusMintSoft else SolomonPrimeTokens.Obsidian,
+        border = BorderStroke(1.dp, if (bleActive) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.SteelBlue),
+      ) {
+        Box(modifier = Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+          Text(
+            if (bleActive) "BLE SCAN: ACTIVE" else "BLE SCAN: OFF",
+            style = mobileCaption1,
+            color = if (bleActive) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.TextSecondary,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun RfSignalsListPanel(
+  em: EmSpectrumSnapshot,
+  onConnectBleDevice: (address: String, label: String) -> Unit,
+) {
+  val context = LocalContext.current
+  val connectableCount = em.bleObservations.count { it.isConnectable && it.connectabilityKnown }
+  val unknownCount = em.bleObservations.count { !it.connectabilityKnown }
+  HudDeckCard(modifier = Modifier.fillMaxSize()) {
+    Text(
+      text = "BLE: $connectableCount CONNECTABLE / $unknownCount UNKNOWN / ${em.bleObservations.size} TOTAL · WI-FI SURVEY",
+      style = SolomonPrimeTokens.SectionHeadingStyle,
+      color = SolomonPrimeTokens.Cyan,
+    )
+    Spacer(modifier = Modifier.height(6.dp))
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+      items(em.bleObservations) { ble ->
+        val borderColor = if (ble.isConnectable) SolomonPrimeTokens.CyanHairline else SolomonPrimeTokens.SteelHairline
+        val metaBits = buildList {
+          add(if (!ble.connectabilityKnown) "CONNECTABILITY UNKNOWN" else if (ble.isConnectable) "CONNECTABLE" else "BEACON")
+          add(ble.category)
+          ble.manufacturerName?.let { add(it) }
+          if (ble.serviceLabels.isNotEmpty()) add(ble.serviceLabels.joinToString(","))
+        }.joinToString(" · ")
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .background(SolomonPrimeTokens.Obsidian, SHARP_SHAPE)
+              .border(1.dp, borderColor, SHARP_SHAPE)
+              .padding(horizontal = 8.dp, vertical = 6.dp),
+          verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Text(
+              text = ble.label,
+              style = mobileCaption1,
+              color = if (ble.isConnectable) SolomonPrimeTokens.Cyan else SolomonPrimeTokens.TextPrimary,
+              modifier = Modifier.weight(1f),
+            )
+            Text(
+              text = "${ble.rssiDbm} dBm" + (ble.txPowerDbm?.let { " / TX ${it}" } ?: ""),
+              style = SolomonPrimeTokens.TabularReadoutStyle,
+              color = if (ble.rssiDbm >= -65) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.Cyan,
+            )
+          }
+          Text(
+            text = metaBits,
+            style = mobileCaption2,
+            color = SolomonPrimeTokens.TextSecondary,
+          )
+          Text(
+            text = BleMetadataAndContactMapper.contactDisplayLabel(ble.matchedContactName, ble.matchedContactReason),
+            style = mobileCaption2,
+            color = if (ble.matchedContactReason == "LOCAL_ALIAS") SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.SteelBlue,
+          )
+          if (ble.isConnectable && ble.runtimeAddress.isNotBlank()) {
+            Text(
+              text = "CONNECT / INSPECT SERVICES",
+              modifier = Modifier.clickable { onConnectBleDevice(ble.runtimeAddress, ble.label) }.padding(vertical = 6.dp),
+              style = mobileCaption1,
+              color = SolomonPrimeTokens.Cyan,
+            )
+          }
+        }
+      }
+      if (em.wifiObservations.isNotEmpty()) {
+        item {
+          Text(
+            text = "OPEN WI-FI SETTINGS TO SELECT A NETWORK",
+            modifier = Modifier.clickable {
+              try {
+                context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+              } catch (_: ActivityNotFoundException) {
+              }
+            }.padding(vertical = 8.dp),
+            style = mobileCaption1,
+            color = SolomonPrimeTokens.Cyan,
+          )
+        }
+      }
+      items(em.wifiObservations) { ap ->
+        val rssiColor = when {
+          ap.rssiDbm >= -55 -> SolomonPrimeTokens.StatusMint
+          ap.rssiDbm >= -75 -> SolomonPrimeTokens.Cyan
+          else -> SolomonPrimeTokens.StatusWarn
+        }
+        Row(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .background(SolomonPrimeTokens.Obsidian, SHARP_SHAPE)
+              .border(1.dp, SolomonPrimeTokens.SteelHairline, SHARP_SHAPE)
+              .padding(horizontal = 8.dp, vertical = 6.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+          Text(
+            text = "${ap.ssidLabel} [CH${ap.channel} ${ap.band} ${ap.encryption}]",
+            style = mobileCaption1,
+            color = SolomonPrimeTokens.TextPrimary,
+            modifier = Modifier.weight(1f),
+          )
+          Text(
+            text = "${ap.rssiDbm} dBm",
+            style = SolomonPrimeTokens.TabularReadoutStyle,
+            color = rssiColor,
+          )
+        }
+      }
+      if (em.wifiObservations.isEmpty() && em.bleObservations.isEmpty()) {
+        item {
+          Text(
+            text = "PASSIVE STANDBY — TAP SCAN WIFI CHANNELS OR ENABLE BLE",
+            style = mobileCaption1,
+            color = SolomonPrimeTokens.TextSecondary,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun SensorsFusionPanel(
+  telemetry: TricorderLiveTelemetry,
+  ringState: BleRingGattState,
+  onDisconnectRing: () -> Unit,
+  onSaveContactAlias: (address: String, contactName: String) -> Unit,
+  onToggleAmbientDb: () -> Unit,
+  onToggleSensors: () -> Unit,
+  onTestChime: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  var contactAliasDraft by remember(ringState.deviceAddress) { mutableStateOf("") }
+  var aliasSavedMsg by remember(ringState.deviceAddress) { mutableStateOf<String?>(null) }
+
+  LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    item {
+      HudDeckCard {
+        Text(
+          if (telemetry.sensorReadingsEnabled) "STOP DEVICE SENSORS" else "ENABLE DEVICE SENSORS",
+          modifier = Modifier.clickable(onClick = onToggleSensors).padding(vertical = 8.dp),
+          style = mobileCaption1,
+          color = SolomonPrimeTokens.Cyan,
+        )
+      }
+    }
+    item {
+      HudDeckCard {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text("UNIVERSAL BLE // GATT & CONTACT MAPPER", style = SolomonPrimeTokens.SectionHeadingStyle, color = SolomonPrimeTokens.Cyan)
+          if (ringState.connected) {
+            Text(
+              text = "DISCONNECT",
+              style = mobileCaption2,
+              color = SolomonPrimeTokens.StatusWarn,
+              modifier = Modifier.clickable(onClick = onDisconnectRing),
+            )
+          }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        SensorRow("BLE DEVICE", ringState.deviceLabel)
+        SensorRow("GATT STATUS", ringState.statusText, valueColor = if (ringState.connected) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.TextSecondary)
+        ringState.manufacturerName?.let { SensorRow("SIG MANUFACTURER", it) }
+        ringState.modelNumber?.let { SensorRow("SIG MODEL", it) }
+        ringState.firmwareRevision?.let { SensorRow("SIG FIRMWARE", it) }
+        SensorRow("HEART RATE", ringState.heartRateBpm?.let { "$it BPM (SIG 0x2A37)" } ?: "STANDBY")
+        SensorRow("BATTERY", ringState.batteryPct?.let { "$it% (SIG 0x2A19)" } ?: "STANDBY")
+        if (ringState.deviceAddress.isNotBlank()) {
+          Spacer(modifier = Modifier.height(6.dp))
+          OutlinedTextField(
+            value = contactAliasDraft,
+            onValueChange = { contactAliasDraft = it },
+            label = { Text("Map device to local Contact / Owner", style = mobileCaption2) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+          )
+          Spacer(modifier = Modifier.height(6.dp))
+          Surface(
+            modifier =
+              Modifier.fillMaxWidth().clickable {
+                onSaveContactAlias(ringState.deviceAddress, contactAliasDraft)
+                aliasSavedMsg =
+                  if (contactAliasDraft.isBlank()) "CLEARED LOCAL CONTACT MAPPING" else "MAPPED TO CONTACT: ${contactAliasDraft.trim()}"
+              },
+            shape = SHARP_SHAPE,
+            color = SolomonPrimeTokens.CyanSoft,
+            border = BorderStroke(1.dp, SolomonPrimeTokens.Cyan),
+          ) {
+            Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+              Text("SAVE LOCAL CONTACT MAPPING", style = mobileCaption2, color = SolomonPrimeTokens.Cyan)
+            }
+          }
+          aliasSavedMsg?.let {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(it, style = mobileCaption2, color = SolomonPrimeTokens.StatusMint)
+          }
+        }
+        ringState.discoveredCharacteristics.take(10).forEach { ch ->
+          SensorRow(
+            label = "${ch.serviceUuid}/${ch.characteristicUuid}",
+            value = ch.standardName ?: ch.propertiesLabel,
+            valueColor = if (ch.standardName != null) SolomonPrimeTokens.Cyan else SolomonPrimeTokens.TextSecondary,
+          )
+        }
+      }
+    }
+    item {
+      HudDeckCard {
+        Text("NATIVE SENSOR FUSION", style = SolomonPrimeTokens.SectionHeadingStyle, color = SolomonPrimeTokens.Cyan)
+        Spacer(modifier = Modifier.height(6.dp))
+        SensorRow("VIBRATION SPIKE", String.format(Locale.US, "%.3f g", telemetry.vibrationSpikeG))
+        SensorRow(
+          "BAROMETER / ALT",
+          telemetry.pressureHpa?.let {
+            String.format(Locale.US, "%.2f hPa (%.0f m estimated)", it, telemetry.altitudeMeters ?: 0f)
+          } ?: if (!telemetry.capabilities.hasBarometer) "NOT PRESENT" else if (!telemetry.sensorReadingsEnabled) "DISABLED" else "WAITING",
+        )
+        SensorRow("AMBIENT LIGHT", telemetry.ambientLux?.let { String.format(Locale.US, "%.1f lux", it) } ?: "N/A")
+        SensorRow("PROXIMITY", telemetry.proximityCm?.let { String.format(Locale.US, "%.1f cm", it) } ?: "N/A")
+        SensorRow(
+          "HEART RATE (HRM)",
+          if (!telemetry.capabilities.hasHeartRate) "NOT PRESENT" else telemetry.heartRateBpm?.let { "${it.toInt()} BPM" } ?: "STANDBY",
+        )
+        SensorRow(
+          "BATTERY / TEMP",
+          "${telemetry.batteryPct}% | ${telemetry.batteryVoltageMv}mV | ${String.format(Locale.US, "%.1fC", telemetry.batteryTempC)}" +
+            if (telemetry.batteryOverTempAlert) " [OVER-TEMP >=40C]" else " [NOMINAL]",
+          valueColor = if (telemetry.batteryOverTempAlert) SolomonPrimeTokens.StatusError else SolomonPrimeTokens.StatusMint,
+        )
+        SensorRow(
+          "AMBIENT AUDIO dB",
+          if (telemetry.ambientAudioEnabled && telemetry.ambientDbSpl != null) {
+            String.format(Locale.US, "%.1f dB SPL", telemetry.ambientDbSpl)
+          } else {
+            "OPT-IN OFF"
+          },
+        )
+        SensorRow("LAST NFC CHECK-IN", telemetry.lastNfcTagUid ?: if (telemetry.capabilities.hasNfc) "READY" else "NONE")
+      }
+    }
+    item {
+      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+          modifier = Modifier.weight(1f).clickable(onClick = onToggleAmbientDb),
+          shape = SHARP_SHAPE,
+          color = if (telemetry.ambientAudioEnabled) SolomonPrimeTokens.CyanSoft else SolomonPrimeTokens.SlateGlass,
+          border = BorderStroke(1.dp, SolomonPrimeTokens.Cyan),
+        ) {
+          Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+            Text(
+              if (telemetry.ambientAudioEnabled) "STOP AMBIENT dB" else "ENABLE AMBIENT dB",
+              style = mobileCaption1,
+              color = SolomonPrimeTokens.Cyan,
+            )
+          }
+        }
+        Surface(
+          modifier = Modifier.weight(1f).clickable(onClick = onTestChime),
+          shape = SHARP_SHAPE,
+          color = SolomonPrimeTokens.SlateGlass,
+          border = BorderStroke(1.dp, SolomonPrimeTokens.StatusMint),
+        ) {
+          Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+            Text("VOICE / TTS CHIME", style = mobileCaption1, color = SolomonPrimeTokens.StatusMint)
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun EdgeHardwareAndRootPanel(
+  telemetry: TricorderLiveTelemetry,
+  approvalId: String,
+  onApprovalIdChange: (String) -> Unit,
+  reviewNote: String,
+  onReviewNoteChange: (String) -> Unit,
+  statusText: String,
+  onRunRootAction: (AllowlistedRootAction) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    item {
+      HudDeckCard {
+        Text("CAPABILITY FLAGS & ALLOWLISTED ROOT", style = SolomonPrimeTokens.SectionHeadingStyle, color = SolomonPrimeTokens.Cyan)
+        Spacer(modifier = Modifier.height(6.dp))
+        SensorRow("DETECTED FEATURES", telemetry.capabilities.availableFeatureTags().joinToString(" · ").ifBlank { "BASE" })
+        SensorRow("IR BLASTER", if (telemetry.capabilities.hasIrBlaster) "VERIFIED (APPROVAL-GATED)" else "NOT PRESENT")
+        SensorRow("ROOT PROFILE", if (BuildConfig.ROOTED_EDGE_PROFILE) "ROOTED_EDGE (LIBSU)" else "STANDARD_REMOTE (UNROOTED)")
+        SensorRow("BACKEND DEFAULT", "EDGE_ROOT_FEATURES_ENABLED=${BuildConfig.EDGE_ROOT_FEATURES_ENABLED_DEFAULT}")
+      }
+    }
+    item {
+      HudDeckCard {
+        Text("APPROVAL-GATED LIBSU ALLOWLIST", style = SolomonPrimeTokens.SectionHeadingStyle, color = SolomonPrimeTokens.StatusWarn)
+        Spacer(modifier = Modifier.height(6.dp))
+        OutlinedTextField(
+          value = approvalId,
+          onValueChange = onApprovalIdChange,
+          label = { Text("Admin Approval ID", style = mobileCaption2) },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        OutlinedTextField(
+          value = reviewNote,
+          onValueChange = onReviewNoteChange,
+          label = { Text("Required Operator Review Note", style = mobileCaption2) },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          listOf(
+            AllowlistedRootAction.BATTERY_ACC_STATUS to "ACC / STORE_MODE",
+            AllowlistedRootAction.WIFI_THROTTLE_STATUS to "WIFI THROTTLE",
+          ).forEach { (action, label) ->
+            Surface(
+              modifier = Modifier.weight(1f).clickable { onRunRootAction(action) },
+              shape = SHARP_SHAPE,
+              color = SolomonPrimeTokens.Obsidian,
+              border = BorderStroke(1.dp, SolomonPrimeTokens.StatusWarn),
+            ) {
+              Box(modifier = Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                Text(label, style = mobileCaption2, color = SolomonPrimeTokens.StatusWarn)
+              }
+            }
+          }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+          text = statusText,
+          style = mobileCaption1,
+          color = if (statusText.startsWith("OK")) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.StatusWarn,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun SensorRow(
+  label: String,
+  value: String,
+  valueColor: Color = SolomonPrimeTokens.TextPrimary,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+    horizontalArrangement = Arrangement.SpaceBetween,
+  ) {
+    Text(text = label, style = mobileCaption2, color = SolomonPrimeTokens.TextSecondary)
+    Text(text = value, style = SolomonPrimeTokens.TabularReadoutStyle, color = valueColor)
+  }
+}

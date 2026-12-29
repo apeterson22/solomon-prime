@@ -8,6 +8,7 @@ import com.solomonprime.android.node.CameraCaptureManager
 import com.solomonprime.android.node.CanvasController
 import com.solomonprime.android.node.ScreenRecordManager
 import com.solomonprime.android.node.SmsManager
+import com.solomonprime.android.voice.VoiceConversationEntry
 import kotlinx.coroutines.flow.StateFlow
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -17,12 +18,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   val camera: CameraCaptureManager = runtime.camera
   val screenRecorder: ScreenRecordManager = runtime.screenRecorder
   val sms: SmsManager = runtime.sms
+  val manualReferences = runtime.manualReferences
 
   val gateways: StateFlow<List<GatewayEndpoint>> = runtime.gateways
   val discoveryStatusText: StateFlow<String> = runtime.discoveryStatusText
 
   val isConnected: StateFlow<Boolean> = runtime.isConnected
   val statusText: StateFlow<String> = runtime.statusText
+  val controllerProbeStatus: StateFlow<String> = runtime.controllerProbeStatus
+  val controllerProbeOk: StateFlow<Boolean> = runtime.controllerProbeOk
+  val controllerProbing: StateFlow<Boolean> = runtime.controllerProbing
   val serverName: StateFlow<String?> = runtime.serverName
   val remoteAddress: StateFlow<String?> = runtime.remoteAddress
   val pendingGatewayTrust: StateFlow<NodeRuntime.GatewayTrustPrompt?> = runtime.pendingGatewayTrust
@@ -40,11 +45,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
   val locationMode: StateFlow<LocationMode> = runtime.locationMode
   val locationPreciseEnabled: StateFlow<Boolean> = runtime.locationPreciseEnabled
   val preventSleep: StateFlow<Boolean> = runtime.preventSleep
+  val micEnabled: StateFlow<Boolean> = runtime.micEnabled
+  val micStatusText: StateFlow<String> = runtime.micStatusText
   val micLiveTranscript: StateFlow<String?> = runtime.micLiveTranscript
   val micQueuedMessages: StateFlow<List<String>> = runtime.micQueuedMessages
   val micConversation: StateFlow<List<VoiceConversationEntry>> = runtime.micConversation
   val micInputLevel: StateFlow<Float> = runtime.micInputLevel
   val micIsSending: StateFlow<Boolean> = runtime.micIsSending
+  val onboardingCompleted: StateFlow<Boolean> = runtime.onboardingCompleted
+  val isNodeConnected: StateFlow<Boolean> = runtime.isNodeConnected
+  val canvasCurrentUrl: StateFlow<String?> = runtime.canvasCurrentUrl
+  val canvasA2uiHydrated: StateFlow<Boolean> = runtime.canvasA2uiHydrated
+  val canvasRehydratePending: StateFlow<Boolean> = runtime.canvasRehydratePending
+  val canvasRehydrateErrorText: StateFlow<String?> = runtime.canvasRehydrateErrorText
   val wakeWords: StateFlow<List<String>> = runtime.wakeWords
   val voiceWakeMode: StateFlow<VoiceWakeMode> = runtime.voiceWakeMode
   val voiceWakeStatusText: StateFlow<String> = runtime.voiceWakeStatusText
@@ -162,6 +175,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     runtime.connectManual()
   }
 
+  fun probeAndConnectHttpController(host: String, port: Int, tls: Boolean) {
+    runtime.probeAndConnectHttpController(host, port, tls)
+  }
+
   fun disconnect() {
     runtime.disconnect()
   }
@@ -204,5 +221,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
   fun sendChat(message: String, thinking: String, attachments: List<OutgoingAttachment>) {
     runtime.sendChat(message = message, thinking = thinking, attachments = attachments)
+  }
+
+  fun setMicEnabled(enabled: Boolean) {
+    runtime.setMicEnabled(enabled)
+  }
+
+  fun setGatewayPassword(password: String) {
+    runtime.setGatewayPassword(password)
+  }
+
+  fun setOnboardingCompleted(completed: Boolean) {
+    runtime.setOnboardingCompleted(completed)
+  }
+
+  fun requestCanvasRehydrate(source: String = "manual") {
+    runtime.requestCanvasRehydrate(source)
   }
 }

@@ -12,17 +12,21 @@ struct RootTabs: View {
 
     var body: some View {
         TabView(selection: self.$selectedTab) {
+            TricorderDeckView()
+                .tabItem { Label("Scan", systemImage: "dot.radiowaves.left.and.right") }
+                .tag(0)
+
             ScreenTab()
                 .tabItem { Label("Screen", systemImage: "rectangle.and.hand.point.up.left") }
-                .tag(0)
+                .tag(1)
 
             VoiceTab()
                 .tabItem { Label("Voice", systemImage: "mic") }
-                .tag(1)
+                .tag(2)
 
             SettingsTab()
                 .tabItem { Label("Settings", systemImage: "gearshape") }
-                .tag(2)
+                .tag(3)
         }
         .overlay(alignment: .topLeading) {
             StatusPill(
@@ -33,7 +37,7 @@ struct RootTabs: View {
                     if self.gatewayStatus == .connected {
                         self.showGatewayActions = true
                     } else {
-                        self.selectedTab = 2
+                        self.selectedTab = 3
                     }
                 })
                 .padding(.leading, 10)
@@ -79,7 +83,7 @@ struct RootTabs: View {
                 self.appModel.disconnectGateway()
             }
             Button("Open Settings") {
-                self.selectedTab = 2
+                self.selectedTab = 3
             }
             Button("Cancel", role: .cancel) {}
         } message: {

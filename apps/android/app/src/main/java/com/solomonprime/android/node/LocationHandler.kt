@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.os.Build
 import androidx.core.content.ContextCompat
 import com.solomonprime.android.LocationMode
 import com.solomonprime.android.gateway.GatewaySession
@@ -36,7 +37,8 @@ class LocationHandler(
 
   fun hasBackgroundLocationPermission(): Boolean {
     return (
-      ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+        ContextCompat.checkSelfPermission(appContext, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
       )
   }

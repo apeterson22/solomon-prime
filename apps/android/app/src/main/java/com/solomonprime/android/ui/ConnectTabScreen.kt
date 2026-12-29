@@ -33,6 +33,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,11 +78,22 @@ fun ConnectTabScreen(viewModel: MainViewModel) {
       )
     }
   var setupCode by rememberSaveable { mutableStateOf("") }
-  var manualHostInput by rememberSaveable { mutableStateOf(manualHost.ifBlank { "10.0.2.2" }) }
-  var manualPortInput by rememberSaveable { mutableStateOf(manualPort.toString()) }
+  var manualHostInput by rememberSaveable { mutableStateOf(manualHost) }
+  var manualPortInput by rememberSaveable { mutableStateOf(if (manualPort == 18789) "443" else manualPort.toString()) }
   var manualTlsInput by rememberSaveable { mutableStateOf(manualTls) }
   var passwordInput by rememberSaveable { mutableStateOf("") }
   var validationText by rememberSaveable { mutableStateOf<String?>(null) }
+  val controllerProbeStatus by viewModel.controllerProbeStatus.collectAsState()
+  val controllerProbeOk by viewModel.controllerProbeOk.collectAsState()
+  val controllerProbing by viewModel.controllerProbing.collectAsState()
+
+  LaunchedEffect(manualHost, manualPort, manualTls) {
+    if (manualHost.isNotBlank() && manualHostInput.isBlank()) {
+      manualHostInput = manualHost
+      manualPortInput = manualPort.toString()
+      manualTlsInput = manualTls
+    }
+  }
 
   if (pendingTrust != null) {
     val prompt = pendingTrust!!
@@ -207,14 +219,36 @@ fun ConnectTabScreen(viewModel: MainViewModel) {
         viewModel.connectManual()
       },
       modifier = Modifier.fillMaxWidth().height(52.dp),
-      shape = RoundedCornerShape(14.dp),
+      shape = RoundedCornerShape(SolomonPrimeTokens.CornerRadiusSharp),
       colors =
         ButtonDefaults.buttonColors(
-          containerColor = if (isConnected) mobileDanger else mobileAccent,
-          contentColor = Color.White,
+          containerColor = if (isConnected || controllerProbeOk) SolomonPrimeTokens.StatusMintSoft else SolomonPrimeTokens.CyanSoft,
+          contentColor = if (isConnected || controllerProbeOk) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.Cyan,
         ),
     ) {
-      Text(primaryLabel, style = mobileHeadline.copy(fontWeight = FontWeight.Bold))
+      Text(
+        if (controllerProbing) "VERIFYING CONTROLLER..." else if (isConnected && controllerProbeOk) "CONTROLLER LINKED · DISCONNECT" else primaryLabel.uppercase(),
+        style = mobileHeadline.copy(fontWeight = FontWeight.Bold),
+      )
+    }
+
+    Surface(
+      modifier = Modifier.fillMaxWidth(),
+      shape = RoundedCornerShape(SolomonPrimeTokens.CornerRadiusSharp),
+      color = SolomonPrimeTokens.SlateGlass,
+      border = BorderStroke(
+        1.dp,
+        if (controllerProbeOk) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.SteelHairline,
+      ),
+    ) {
+      Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("TAILSCALE SERVE / CONTROLLER HTTPS LINK", style = SolomonPrimeTokens.SectionHeadingStyle, color = SolomonPrimeTokens.Cyan)
+        Text(
+          text = controllerProbeStatus,
+          style = SolomonPrimeTokens.TabularReadoutStyle,
+          color = if (controllerProbeOk) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.StatusWarn,
+        )
+      }
     }
 
     Surface(
@@ -245,7 +279,7 @@ fun ConnectTabScreen(viewModel: MainViewModel) {
       Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        color = Color.White,
+        color = com.solomonprime.android.ui.SolomonPrimeTokens.SlateGlass,
         border = BorderStroke(1.dp, mobileBorder),
       ) {
         Column(

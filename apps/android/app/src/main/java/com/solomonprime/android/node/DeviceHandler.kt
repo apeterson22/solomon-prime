@@ -160,7 +160,9 @@ class DeviceHandler(
           put(
             "backgroundLocation",
             permissionStateJson(
-              granted = hasPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+              granted =
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                  hasPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
               promptableWhenDenied = true,
             ),
           )
@@ -299,7 +301,8 @@ class DeviceHandler(
   }
 
   private fun mapThermalState(powerManager: PowerManager?): String {
-    val thermal = powerManager?.currentThermalStatus ?: return "nominal"
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return "unknown"
+    val thermal = powerManager?.currentThermalStatus ?: return "unknown"
     return when (thermal) {
       PowerManager.THERMAL_STATUS_NONE, PowerManager.THERMAL_STATUS_LIGHT -> "nominal"
       PowerManager.THERMAL_STATUS_MODERATE -> "fair"
