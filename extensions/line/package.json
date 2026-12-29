@@ -1,10 +1,10 @@
 {
-  "name": "@openclaw/line",
+  "name": "@solomonprime/line",
   "version": "2026.2.26",
   "private": true,
-  "description": "OpenClaw LINE channel plugin",
+  "description": "SolomonPrime LINE channel plugin",
   "type": "module",
-  "openclaw": {
+  "solomonprime": {
     "extensions": [
       "./index.ts"
     ],
@@ -19,7 +19,7 @@
       "quickstartAllowFrom": true
     },
     "install": {
-      "npmSpec": "@openclaw/line",
+      "npmSpec": "@solomonprime/line",
       "localPath": "extensions/line",
       "defaultChoice": "npm"
     }

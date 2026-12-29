@@ -184,22 +184,22 @@ models:
 policy:
   # Try free cloud models first (zero cost, no local GPU needed)
   prefer_free_cloud: true
-  
+
   # Fall back to local models if cloud is unavailable
   fallback_to_local: true
-  
+
   # Switch after N consecutive errors from a model
   error_threshold: 3
-  
+
   # Switch if response time exceeds N seconds
   timeout_threshold: 60
-  
+
   # Reset model health scores daily at this hour (UTC)
   health_reset_hour: 4
-  
+
   # Maximum tokens per request budget (to avoid large bills on paid APIs)
   max_tokens_per_request: 8192
-  
+
   # Enable automatic model health checking
   health_check_enabled: true
 
@@ -213,7 +213,7 @@ routing:
     fallback:
       - "openrouter/qwen/qwen3.5-4b:free"
       - "ollama/qwen3.5:4b"
-  
+
   reasoning:
     preferred:
       - "openrouter/nvidia/nemotron-3-super-120b-a12b:free"
@@ -222,7 +222,7 @@ routing:
     fallback:
       - "ollama/qwen3.5:4b"
       - "ollama/granite4.1:8b"
-  
+
   general:
     preferred:
       - "openrouter/qwen/qwen3.5-4b:free"
@@ -231,7 +231,7 @@ routing:
     fallback:
       - "ollama/qwen3.5:4b"
       - "ollama/nemotron-3-nano:4b"
-  
+
   fast:
     preferred:
       - "ollama/llama3.2:3b"
@@ -240,7 +240,7 @@ routing:
     fallback:
       - "ollama/qwen3.5:4b"
       - "openrouter/google/gemma-3n-e4b-it:free"
-  
+
   summarization:
     preferred:
       - "openrouter/nvidia/nemotron-3-super-120b-a12b:free"

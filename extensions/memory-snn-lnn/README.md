@@ -1,11 +1,11 @@
 # Memory SNN-LNN Hybrid Extension
 
-Memory optimization for OpenClaw using a hybrid **Spiking Neural Network (SNN)** and **Liquid Neural Network (LNN)** architecture.
+Memory optimization for SolomonPrime using a hybrid **Spiking Neural Network (SNN)** and **Liquid Neural Network (LNN)** architecture.
 
 ## Architecture
 
 ```
-OpenClaw Agent ──► TypeScript Plugin ──HTTP──► Python Model Server
+SolomonPrime Agent ──► TypeScript Plugin ──HTTP──► Python Model Server
                                     ◄──JSON──┘
                                            │
                                     ┌──────┴──────┐
@@ -30,7 +30,7 @@ OpenClaw Agent ──► TypeScript Plugin ──HTTP──► Python Model Serv
 pip install flask
 
 # Node.js dependencies (handled by pnpm workspace)
-cd /path/to/openclaw-solomon && pnpm install
+cd /path/to/solomonprime-solomon && pnpm install
 ```
 
 ### 2. Start the Model Server
@@ -39,8 +39,8 @@ cd /path/to/openclaw-solomon && pnpm install
 # Option A: Direct
 python3 extensions/memory-snn-lnn/model/server.py
 
-# Option B: Via OpenClaw CLI
-pnpm openclaw snn-lnn serve --port 5001
+# Option B: Via SolomonPrime CLI
+pnpm solomonprime snn-lnn serve --port 5001
 
 # Option C: Docker (see below)
 docker compose up snn-lnn
@@ -57,7 +57,7 @@ curl http://127.0.0.1:5001/health
 
 ### 4. Register the Plugin
 
-Add to your OpenClaw config (`.env` or config):
+Add to your SolomonPrime config (`.env` or config):
 
 ```yaml
 plugins:
@@ -100,13 +100,13 @@ The extension registers these agent tools:
 
 ```bash
 # Check status
-pnpm openclaw snn-lnn status
+pnpm solomonprime snn-lnn status
 
 # Optimize text
-pnpm openclaw snn-lnn optimize --text "Some long text..." --mode summarize
+pnpm solomonprime snn-lnn optimize --text "Some long text..." --mode summarize
 
 # Start the model server
-pnpm openclaw snn-lnn serve --port 5001
+pnpm solomonprime snn-lnn serve --port 5001
 ```
 
 ## Configuration
@@ -154,8 +154,8 @@ services:
               capabilities: [gpu]
     restart: unless-stopped
 
-  openclaw:
-    image: openclaw/openclaw:latest
+  solomonprime:
+    image: apeterson22/solomon-prime:latest
     environment:
       - MEMORY_SNN_LNN_ENDPOINT=http://snn-lnn:5001
     depends_on:
@@ -171,10 +171,10 @@ pip install flask
 # Start server
 python3 extensions/memory-snn-lnn/model/server.py &
 
-# Configure OpenClaw to point to it
-openclaw config set plugins.memory-snn-lnn.modelEndpoint "http://localhost:5001"
-openclaw config set plugins.memory-snn-lnn.enabled true
-openclaw gateway restart
+# Configure SolomonPrime to point to it
+solomonprime config set plugins.memory-snn-lnn.modelEndpoint "http://localhost:5001"
+solomonprime config set plugins.memory-snn-lnn.enabled true
+solomonprime gateway restart
 ```
 
 This extension uses **zero external API tokens** — all inference runs locally on your hardware.

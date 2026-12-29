@@ -1,8 +1,8 @@
-import type { OpenClawConfig } from "../config/config.js";
+import type { SolomonPrimeConfig } from "../config/config.js";
 import { resolveGatewayCredentialsFromConfig } from "./credentials.js";
 
 export function resolveGatewayProbeAuth(params: {
-  cfg: OpenClawConfig;
+  cfg: SolomonPrimeConfig;
   mode: "local" | "remote";
   env?: NodeJS.ProcessEnv;
 }): { token?: string; password?: string } {

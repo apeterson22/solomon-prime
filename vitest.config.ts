@@ -11,14 +11,14 @@ const ciWorkers = isWindows ? 2 : 3;
 
 export default defineConfig({
   resolve: {
-    // Keep this ordered: the base `openclaw/plugin-sdk` alias is a prefix match.
+    // Keep this ordered: the base `solomonprime/plugin-sdk` alias is a prefix match.
     alias: [
       {
-        find: "openclaw/plugin-sdk/account-id",
+        find: "solomonprime/plugin-sdk/account-id",
         replacement: path.join(repoRoot, "src", "plugin-sdk", "account-id.ts"),
       },
       {
-        find: "openclaw/plugin-sdk",
+        find: "solomonprime/plugin-sdk",
         replacement: path.join(repoRoot, "src", "plugin-sdk", "index.ts"),
       },
     ],
@@ -26,6 +26,11 @@ export default defineConfig({
   test: {
     testTimeout: 120_000,
     hookTimeout: isWindows ? 180_000 : 120_000,
+    server: {
+      deps: {
+        inline: ["hosted-git-info", "sanitize-html"],
+      },
+    },
     // Many suites rely on `vi.stubEnv(...)` and expect it to be scoped to the test.
     // This is especially important under `pool=vmForks` where env leaks cross-file.
     unstubEnvs: true,
@@ -48,7 +53,7 @@ export default defineConfig({
       "apps/macos/.build/**",
       "**/node_modules/**",
       "**/vendor/**",
-      "dist/OpenClaw.app/**",
+      "dist/SolomonPrime.app/**",
       "**/*.live.test.ts",
       "**/*.e2e.test.ts",
     ],

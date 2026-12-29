@@ -3,7 +3,7 @@
   <!-- Debug builds keep cleartext enabled for local emulator/LAN testing workflows. -->
   <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
   <domain-config cleartextTrafficPermitted="true">
-    <domain includeSubdomains="true">openclaw.local</domain>
+    <domain includeSubdomains="true">solomonprime.local</domain>
   </domain-config>
   <domain-config cleartextTrafficPermitted="true">
     <domain includeSubdomains="true">ts.net</domain>

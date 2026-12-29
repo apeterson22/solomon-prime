@@ -1,9 +1,9 @@
 {
-  "name": "@openclaw/irc",
+  "name": "@solomonprime/irc",
   "version": "2026.2.26",
-  "description": "OpenClaw IRC channel plugin",
+  "description": "SolomonPrime IRC channel plugin",
   "type": "module",
-  "openclaw": {
+  "solomonprime": {
     "extensions": [
       "./index.ts"
     ]

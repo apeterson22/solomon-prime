@@ -42,6 +42,8 @@ const allowedRawFetchCallsites = new Set([
   "extensions/mattermost/src/mattermost/client.ts:211",
   "extensions/mattermost/src/mattermost/monitor.ts:230",
   "extensions/mattermost/src/mattermost/probe.ts:27",
+  "extensions/memory-snn-lnn/index.ts:37",
+  "extensions/memory-snn-lnn/index.ts:79",
   "extensions/minimax-portal-auth/oauth.ts:71",
   "extensions/minimax-portal-auth/oauth.ts:112",
   "extensions/msteams/src/graph.ts:39",

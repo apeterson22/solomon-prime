@@ -1,4 +1,4 @@
-import { fetchWithSsrFGuard } from "openclaw/plugin-sdk";
+import { fetchWithSsrFGuard } from "solomonprime/plugin-sdk";
 
 type GuardedJsonApiRequestParams = {
   url: string;

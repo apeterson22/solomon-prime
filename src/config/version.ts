@@ -1,4 +1,4 @@
-export type OpenClawVersion = {
+export type SolomonPrimeVersion = {
   major: number;
   minor: number;
   patch: number;
@@ -7,7 +7,9 @@ export type OpenClawVersion = {
 
 const VERSION_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-(\d+))?/;
 
-export function parseOpenClawVersion(raw: string | null | undefined): OpenClawVersion | null {
+export function parseSolomonPrimeVersion(
+  raw: string | null | undefined,
+): SolomonPrimeVersion | null {
   if (!raw) {
     return null;
   }
@@ -24,12 +26,12 @@ export function parseOpenClawVersion(raw: string | null | undefined): OpenClawVe
   };
 }
 
-export function compareOpenClawVersions(
+export function compareSolomonPrimeVersions(
   a: string | null | undefined,
   b: string | null | undefined,
 ): number | null {
-  const parsedA = parseOpenClawVersion(a);
-  const parsedB = parseOpenClawVersion(b);
+  const parsedA = parseSolomonPrimeVersion(a);
+  const parsedB = parseSolomonPrimeVersion(b);
   if (!parsedA || !parsedB) {
     return null;
   }

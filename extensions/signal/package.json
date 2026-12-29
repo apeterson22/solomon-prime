@@ -1,10 +1,10 @@
 {
-  "name": "@openclaw/signal",
+  "name": "@solomonprime/signal",
   "version": "2026.2.26",
   "private": true,
-  "description": "OpenClaw Signal channel plugin",
+  "description": "SolomonPrime Signal channel plugin",
   "type": "module",
-  "openclaw": {
+  "solomonprime": {
     "extensions": [
       "./index.ts"
     ]

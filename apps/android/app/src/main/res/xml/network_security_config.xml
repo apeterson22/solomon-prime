@@ -5,7 +5,7 @@
 
   <!-- Allow HTTP only for known local/tailnet hostnames. -->
   <domain-config cleartextTrafficPermitted="true">
-    <domain includeSubdomains="true">openclaw.local</domain>
+    <domain includeSubdomains="true">solomonprime.local</domain>
   </domain-config>
   <domain-config cleartextTrafficPermitted="true">
     <domain includeSubdomains="true">ts.net</domain>

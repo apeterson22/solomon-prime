@@ -1,10 +1,10 @@
 {
-  "name": "@openclaw/imessage",
+  "name": "@solomonprime/imessage",
   "version": "2026.2.26",
   "private": true,
-  "description": "OpenClaw iMessage channel plugin",
+  "description": "SolomonPrime iMessage channel plugin",
   "type": "module",
-  "openclaw": {
+  "solomonprime": {
     "extensions": [
       "./index.ts"
     ]

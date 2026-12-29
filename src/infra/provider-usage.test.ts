@@ -237,7 +237,7 @@ describe("provider usage loading", () => {
     await withTempHome(
       async (tempHome) => {
         const agentDir = path.join(
-          process.env.OPENCLAW_STATE_DIR ?? path.join(tempHome, ".openclaw"),
+          process.env.SOLOMONPRIME_STATE_DIR ?? path.join(tempHome, ".solomonprime"),
           "agents",
           "main",
           "agent",
@@ -295,9 +295,9 @@ describe("provider usage loading", () => {
       },
       {
         env: {
-          OPENCLAW_STATE_DIR: (home) => path.join(home, ".openclaw"),
+          SOLOMONPRIME_STATE_DIR: (home) => path.join(home, ".solomonprime"),
         },
-        prefix: "openclaw-provider-usage-",
+        prefix: "solomonprime-provider-usage-",
       },
     );
   });

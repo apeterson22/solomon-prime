@@ -17,7 +17,7 @@ export class MemorySNNLNNExtension {
     this.options = {
       enabled: true,
       fallback: true,
-      ...options
+      ...options,
     };
   }
 
@@ -27,7 +27,7 @@ export class MemorySNNLNNExtension {
    */
   async initialize(): Promise<void> {
     // TODO: Implement initialization logic
-    console.log('Memory-SNN-LNN extension initialized');
+    console.log("Memory-SNN-LNN extension initialized");
   }
 
   /**
@@ -50,9 +50,9 @@ export class MemorySNNLNNExtension {
    */
   async shutdown(): Promise<void> {
     // TODO: Implement cleanup logic
-    console.log('Memory-SNN-LNN extension shutdown');
+    console.log("Memory-SNN-LNN extension shutdown");
   }
 }
 
-// Export for use in OpenClaw
+// Export for use in SolomonPrime
 export default MemorySNNLNNExtension;

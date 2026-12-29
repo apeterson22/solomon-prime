@@ -1,9 +1,9 @@
 {
-  "name": "@openclaw/discord",
+  "name": "@solomonprime/discord",
   "version": "2026.2.26",
-  "description": "OpenClaw Discord channel plugin",
+  "description": "SolomonPrime Discord channel plugin",
   "type": "module",
-  "openclaw": {
+  "solomonprime": {
     "extensions": [
       "./index.ts"
     ]

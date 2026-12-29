@@ -5,7 +5,7 @@ import {
   readNumberParam,
   readReactionParams,
   readStringParam,
-} from "openclaw/plugin-sdk";
+} from "solomonprime/plugin-sdk";
 import {
   deleteMatrixMessage,
   editMatrixMessage,

@@ -1,10 +1,10 @@
 {
-  "name": "@openclaw/copilot-proxy",
+  "name": "@solomonprime/copilot-proxy",
   "version": "2026.2.26",
   "private": true,
-  "description": "OpenClaw Copilot Proxy provider plugin",
+  "description": "SolomonPrime Copilot Proxy provider plugin",
   "type": "module",
-  "openclaw": {
+  "solomonprime": {
     "extensions": [
       "./index.ts"
     ]

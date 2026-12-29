@@ -1,6 +1,6 @@
-import OpenClawKit
+import SolomonPrimeKit
 import Testing
-@testable import OpenClaw
+@testable import SolomonPrime
 
 @Suite struct IOSGatewayChatTransportTests {
     @Test func requestsFailFastWhenGatewayNotConnected() async {

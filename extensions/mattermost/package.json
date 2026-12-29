@@ -1,9 +1,9 @@
 {
-  "name": "@openclaw/mattermost",
+  "name": "@solomonprime/mattermost",
   "version": "2026.2.26",
-  "description": "OpenClaw Mattermost channel plugin",
+  "description": "SolomonPrime Mattermost channel plugin",
   "type": "module",
-  "openclaw": {
+  "solomonprime": {
     "extensions": [
       "./index.ts"
     ],
@@ -17,7 +17,7 @@
       "order": 65
     },
     "install": {
-      "npmSpec": "@openclaw/mattermost",
+      "npmSpec": "@solomonprime/mattermost",
       "localPath": "extensions/mattermost",
       "defaultChoice": "npm"
     }

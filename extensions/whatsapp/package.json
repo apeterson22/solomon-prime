@@ -1,10 +1,10 @@
 {
-  "name": "@openclaw/whatsapp",
+  "name": "@solomonprime/whatsapp",
   "version": "2026.2.26",
   "private": true,
-  "description": "OpenClaw WhatsApp channel plugin",
+  "description": "SolomonPrime WhatsApp channel plugin",
   "type": "module",
-  "openclaw": {
+  "solomonprime": {
     "extensions": [
       "./index.ts"
     ]

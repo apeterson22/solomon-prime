@@ -1,10 +1,10 @@
 {
-  "name": "@openclaw/llm-task",
+  "name": "@solomonprime/llm-task",
   "version": "2026.2.26",
   "private": true,
-  "description": "OpenClaw JSON-only LLM task plugin",
+  "description": "SolomonPrime JSON-only LLM task plugin",
   "type": "module",
-  "openclaw": {
+  "solomonprime": {
     "extensions": [
       "./index.ts"
     ]

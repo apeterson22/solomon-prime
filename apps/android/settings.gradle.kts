@@ -14,6 +14,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "OpenClawNodeAndroid"
+rootProject.name = "SolomonPrimeNodeAndroid"
 include(":app")
 include(":benchmark")

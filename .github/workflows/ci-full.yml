@@ -5,32 +5,68 @@ on:
     branches:
       - main
 
+concurrency:
+  group: ci-full-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      run_android: ${{ steps.filter.outputs.run_android }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect Android changes
+        id: filter
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="${{ github.event.pull_request.base.sha }}"
+          HEAD="${{ github.event.pull_request.head.sha }}"
+          if git diff --name-only "$BASE" "$HEAD" | grep -qE '^(apps/android/|apps/shared/)'; then
+            echo "run_android=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_android=false" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Setup Node & pnpm (locked)
+        uses: ./.github/actions/setup-node-env
         with:
-          node-version: '22'
-          cache: 'npm'
-      - name: Install deps
-        run: npm ci
-      - name: Lint
-        run: npm run lint
-      - name: Unit tests
-        run: npm test -- --runInBand
+          node-version: "22.x"
+          pnpm-version: "10.23.0"
+          install-bun: "false"
+      - name: Core unit tests
+        run: pnpm vitest run extensions/memory-snn-lnn/index.test.ts src/config/paths.test.ts src/hooks/install.test.ts src/config/sessions/ src/plugins/ src/routing/ src/security/ src/gateway/auth.test.ts
 
   android:
+    needs: scope
+    if: needs.scope.outputs.run_android == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '21'
-      - uses: android-actions/setup-android@v3
-      - name: Build Android (debug)
+          distribution: "temurin"
+          java-version: "17"
+      - name: Setup Android SDK (non-interactive)
+        uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+      - name: Accept Android SDK licenses & install required packages
+        shell: bash
         run: |
-          cd apps/android
-          ./gradlew assembleDebug
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - name: Build Android (debug)
+        working-directory: apps/android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug

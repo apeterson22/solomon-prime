@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Logger as TsLogger } from "tslog";
-import type { OpenClawConfig } from "../config/types.js";
-import { resolvePreferredOpenClawTmpDir } from "../infra/tmp-openclaw-dir.js";
+import type { SolomonPrimeConfig } from "../config/types.js";
+import { resolvePreferredSolomonPrimeTmpDir } from "../infra/tmp-solomonprime-dir.js";
 import { readLoggingConfig } from "./config.js";
 import type { ConsoleStyle } from "./console.js";
 import { resolveEnvLogLevelOverride } from "./env-log-level.js";
@@ -10,10 +10,10 @@ import { type LogLevel, levelToMinLevel, normalizeLogLevel } from "./levels.js";
 import { resolveNodeRequireFromMeta } from "./node-require.js";
 import { loggingState } from "./state.js";
 
-export const DEFAULT_LOG_DIR = resolvePreferredOpenClawTmpDir();
-export const DEFAULT_LOG_FILE = path.join(DEFAULT_LOG_DIR, "openclaw.log"); // legacy single-file path
+export const DEFAULT_LOG_DIR = resolvePreferredSolomonPrimeTmpDir();
+export const DEFAULT_LOG_FILE = path.join(DEFAULT_LOG_DIR, "solomonprime.log"); // legacy single-file path
 
-const LOG_PREFIX = "openclaw";
+const LOG_PREFIX = "solomonprime";
 const LOG_SUFFIX = ".log";
 const MAX_LOG_AGE_MS = 24 * 60 * 60 * 1000; // 24h
 const DEFAULT_MAX_LOG_FILE_BYTES = 500 * 1024 * 1024; // 500 MB
@@ -55,13 +55,13 @@ function attachExternalTransport(logger: TsLogger<LogObj>, transport: LogTranspo
 }
 
 function resolveSettings(): ResolvedSettings {
-  let cfg: OpenClawConfig["logging"] | undefined =
+  let cfg: SolomonPrimeConfig["logging"] | undefined =
     (loggingState.overrideSettings as LoggerSettings | null) ?? readLoggingConfig();
   if (!cfg) {
     try {
       const loaded = requireConfig?.("../config/config.js") as
         | {
-            loadConfig?: () => OpenClawConfig;
+            loadConfig?: () => SolomonPrimeConfig;
           }
         | undefined;
       cfg = loaded?.loadConfig?.().logging;
@@ -70,7 +70,9 @@ function resolveSettings(): ResolvedSettings {
     }
   }
   const defaultLevel =
-    process.env.VITEST === "true" && process.env.OPENCLAW_TEST_FILE_LOG !== "1" ? "silent" : "info";
+    process.env.VITEST === "true" && process.env.SOLOMONPRIME_TEST_FILE_LOG !== "1"
+      ? "silent"
+      : "info";
   const fromConfig = normalizeLogLevel(cfg?.level, defaultLevel);
   const envLevel = resolveEnvLogLevelOverride();
   const level = envLevel ?? fromConfig;
@@ -97,6 +99,20 @@ export function isFileLogLevelEnabled(level: LogLevel): boolean {
   return levelToMinLevel(level) <= levelToMinLevel(settings.level);
 }
 
+function toTslogMinLevel(level: LogLevel): number {
+  // tslog v4.11+ validates minLevel in 0..6 (0=silly, 1=trace, 2=debug, 3=info, 4=warn, 5=error, 6=fatal).
+  const map: Record<LogLevel, number> = {
+    trace: 1,
+    debug: 2,
+    info: 3,
+    warn: 4,
+    error: 5,
+    fatal: 6,
+    silent: 6,
+  };
+  return map[level];
+}
+
 function buildLogger(settings: ResolvedSettings): TsLogger<LogObj> {
   fs.mkdirSync(path.dirname(settings.file), { recursive: true });
   // Clean up stale rolling logs when using a dated log filename.
@@ -106,10 +122,13 @@ function buildLogger(settings: ResolvedSettings): TsLogger<LogObj> {
   let currentFileBytes = getCurrentLogFileBytes(settings.file);
   let warnedAboutSizeCap = false;
   const logger = new TsLogger<LogObj>({
-    name: "openclaw",
-    minLevel: levelToMinLevel(settings.level),
+    name: "solomonprime",
+    minLevel: toTslogMinLevel(settings.level),
     type: "hidden", // no ansi formatting
   });
+  if (settings.level === "silent") {
+    logger.settings.minLevel = Number.POSITIVE_INFINITY;
+  }
 
   logger.attachTransport((logObj: LogObj) => {
     try {
@@ -129,7 +148,7 @@ function buildLogger(settings: ResolvedSettings): TsLogger<LogObj> {
           });
           appendLogLine(settings.file, `${warningLine}\n`);
           process.stderr.write(
-            `[openclaw] log file size cap reached; suppressing writes file=${settings.file} maxFileBytes=${settings.maxFileBytes}\n`,
+            `[solomonprime] log file size cap reached; suppressing writes file=${settings.file} maxFileBytes=${settings.maxFileBytes}\n`,
           );
         }
         return;
@@ -188,24 +207,32 @@ export function getChildLogger(
   opts?: { level?: LogLevel },
 ): TsLogger<LogObj> {
   const base = getLogger();
-  const minLevel = opts?.level ? levelToMinLevel(opts.level) : undefined;
+  const effectiveLevel = opts?.level ?? resolveSettings().level;
+  const minLevel = toTslogMinLevel(effectiveLevel);
   const name = bindings ? JSON.stringify(bindings) : undefined;
-  return base.getSubLogger({
+  const sub = base.getSubLogger({
     name,
     minLevel,
     prefix: bindings ? [name ?? ""] : [],
   });
+  if (effectiveLevel === "silent") {
+    sub.settings.minLevel = Number.POSITIVE_INFINITY;
+  }
+  return sub;
 }
 
 // Baileys expects a pino-like logger shape. Provide a lightweight adapter.
 export function toPinoLikeLogger(logger: TsLogger<LogObj>, level: LogLevel): PinoLikeLogger {
-  const buildChild = (bindings?: Record<string, unknown>) =>
-    toPinoLikeLogger(
-      logger.getSubLogger({
-        name: bindings ? JSON.stringify(bindings) : undefined,
-      }),
-      level,
-    );
+  const buildChild = (bindings?: Record<string, unknown>) => {
+    const sub = logger.getSubLogger({
+      name: bindings ? JSON.stringify(bindings) : undefined,
+      minLevel: toTslogMinLevel(level),
+    });
+    if (level === "silent") {
+      sub.settings.minLevel = Number.POSITIVE_INFINITY;
+    }
+    return toPinoLikeLogger(sub, level);
+  };
 
   return {
     level,
