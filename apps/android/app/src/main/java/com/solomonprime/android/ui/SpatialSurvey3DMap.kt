@@ -5,8 +5,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,11 +19,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,11 +44,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.solomonprime.android.tricorder.BluetoothMeshPeerInfo
 import com.solomonprime.android.tricorder.CameraBearingObservation
+import com.solomonprime.android.tricorder.GeoCoordinateMath
 import com.solomonprime.android.tricorder.LocalPositionResult
 import com.solomonprime.android.tricorder.ManualReference
+import com.solomonprime.android.tricorder.MappedDeviceKnowledgeRecord
 import com.solomonprime.android.tricorder.MultiModalTriangulationEngine
 import com.solomonprime.android.tricorder.TricorderLiveTelemetry
+import com.solomonprime.android.tricorder.WallProvenance
+import com.solomonprime.android.tricorder.WireframeWallSegment
 import java.util.Locale
+import kotlin.math.hypot
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -279,11 +288,24 @@ fun SpatialSurvey3DMapCanvas(
   savedAnchors: List<ManualReference>,
   connectedPeers: List<BluetoothMeshPeerInfo>,
   modifier: Modifier = Modifier,
+  wireframeWalls: List<WireframeWallSegment> = emptyList(),
+  syncedBrainDevices: List<MappedDeviceKnowledgeRecord> = emptyList(),
+  timeFraction: Float = 1.0f,
+  onTimeFractionChange: (Float) -> Unit = {},
 ) {
   var yawDeg by remember { mutableFloatStateOf(32f) }
   var pitchDeg by remember { mutableFloatStateOf(38f) }
   var zoom by remember { mutableFloatStateOf(1.0f) }
+  var panX by remember { mutableFloatStateOf(0f) }
+  var panY by remember { mutableFloatStateOf(0f) }
   var freeOrbit by remember { mutableStateOf(false) }
+  var expanded by remember { mutableStateOf(false) }
+  // 0 = ROOM (10m), 1 = HOUSE (30m), 2 = PROPERTY GPS (auto-fit)
+  var scaleMode by remember { mutableIntStateOf(0) }
+  var showWalls by remember { mutableStateOf(true) }
+  var showRf by remember { mutableStateOf(true) }
+  var selectedInspection by remember { mutableStateOf<String?>(null) }
+  var selectedId by remember { mutableStateOf<String?>(null) }
 
   // Compute honest multi-modal triangulation if >= 2 anchored phone bearings exist
   val bearingObs = buildList {
@@ -322,57 +344,144 @@ fun SpatialSurvey3DMapCanvas(
     relativeAltitudeMeters = telemetry.relativeAltitudeMeters?.toDouble(),
   )
   val triEstimate = triSummary.position as? LocalPositionResult.Estimate
-  val nodes = Spatial3DMath.buildMapNodes(telemetry, savedAnchors, connectedPeers, triEstimate)
+  val baseNodes = Spatial3DMath.buildMapNodes(telemetry, savedAnchors, connectedPeers, triEstimate)
+  // Project GPS-synced remote barn/property nodes into local East/North meters when GPS is available
+  val gpsPropertyNodes = remember(syncedBrainDevices, telemetry.gpsLatitude, telemetry.gpsLongitude) {
+    val oLat = telemetry.gpsLatitude
+    val oLon = telemetry.gpsLongitude
+    if (!GeoCoordinateMath.isValidCoordinate(oLat, oLon)) {
+      emptyList()
+    } else {
+      syncedBrainDevices.mapNotNull { rec ->
+        if (!GeoCoordinateMath.isValidCoordinate(rec.gpsLatitude, rec.gpsLongitude)) return@mapNotNull null
+        val (eastM, northM) = GeoCoordinateMath.relativeEastNorthMeters(oLat!!, oLon!!, rec.gpsLatitude!!, rec.gpsLongitude!!)
+        val distM = GeoCoordinateMath.haversineDistanceMeters(oLat, oLon, rec.gpsLatitude, rec.gpsLongitude)
+        val icon = runCatching { DeviceIconType.valueOf(rec.deviceType) }.getOrDefault(DeviceIconType.IOT_BEACON)
+        Spatial3DNode(
+          id = "gps:${rec.deviceId}",
+          label = "${rec.displayName} (${GeoCoordinateMath.formatDistance(distM)})",
+          iconType = icon,
+          xMeters = eastM,
+          yMeters = northM,
+          zMeters = (rec.zMeters ?: 0.5),
+          isCalibratedCoordinate = true,
+          accentColorHex = Spatial3DMath.colorForIconType(icon),
+        )
+      }
+    }
+  }
+  val nodes = remember(baseNodes, gpsPropertyNodes, showRf) {
+    val filteredBase = if (showRf) baseNodes else baseNodes.filter { it.isCalibratedCoordinate }
+    filteredBase + gpsPropertyNodes
+  }
   val perimeterCount = nodes.count { !it.isCalibratedCoordinate }
 
+  // Compute grid extent based on ROOM (6m half), HOUSE (18m half), or PROPERTY GPS (auto-fit up to miles!)
+  val maxCoordExtent = remember(nodes, wireframeWalls, scaleMode) {
+    when (scaleMode) {
+      0 -> 6.5
+      1 -> 18.0
+      else -> {
+        val nodeMax = nodes.filter { it.isCalibratedCoordinate }.maxOfOrNull { maxOf(kotlin.math.abs(it.xMeters), kotlin.math.abs(it.yMeters)) } ?: 25.0
+        val wallMax = wireframeWalls.maxOfOrNull { maxOf(kotlin.math.abs(it.x1Meters), kotlin.math.abs(it.y1Meters), kotlin.math.abs(it.x2Meters), kotlin.math.abs(it.y2Meters)) } ?: 10.0
+        maxOf(25.0, maxOf(nodeMax, wallMax) * 1.25)
+      }
+    }
+  }
+  val scaleLabel = when (scaleMode) {
+    0 -> "ROOM"
+    1 -> "HOUSE"
+    else -> "PROP"
+  }
+  val lastHitTargets = remember { mutableListOf<Triple<String, Offset, String>>() }
+
   Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    // Interactive 3-D Canvas Header + Controls
+    // Interactive 3-D/4-D Canvas Header + Controls
     Row(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
-        text = String.format(Locale.US, "3D TACTICAL MAP · YAW %.0f° · TILT %.0f° · %.1fx", yawDeg, pitchDeg, zoom),
+        text = String.format(Locale.US, "4D WIREFRAME · YAW %.0f° · TILT %.0f° · %.1fx", yawDeg, pitchDeg, zoom),
         style = SolomonPrimeTokens.TabularReadoutStyle,
         color = SolomonPrimeTokens.Cyan,
+        modifier = Modifier.weight(1f),
       )
-      Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        MapControlChip("-") { zoom = (zoom - 0.2f).coerceIn(0.6f, 2.2f) }
-        MapControlChip("+") { zoom = (zoom + 0.2f).coerceIn(0.6f, 2.2f) }
-        MapControlChip(if (pitchDeg > 72f) "3D" else "TOP") {
-          pitchDeg = if (pitchDeg > 72f) 38f else 82f
+      Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        MapControlChip("-") { zoom = (zoom - 0.25f).coerceIn(0.4f, 3.5f) }
+        MapControlChip("+") { zoom = (zoom + 0.25f).coerceIn(0.4f, 3.5f) }
+        MapControlChip(if (pitchDeg > 72f) "SIDE" else if (pitchDeg < 22f) "3D" else "TOP") {
+          pitchDeg = when {
+            pitchDeg > 72f -> 18f
+            pitchDeg < 22f -> 38f
+            else -> 82f
+          }
         }
-        MapControlChip(if (freeOrbit) "SCROLL" else "ORBIT") {
-          freeOrbit = !freeOrbit
-        }
+        MapControlChip(if (freeOrbit) "SCROLL" else "ORBIT") { freeOrbit = !freeOrbit }
+        MapControlChip(if (expanded) "MINI" else "MAX") { expanded = !expanded }
         MapControlChip("RST") {
           yawDeg = 32f
           pitchDeg = 38f
           zoom = 1.0f
+          panX = 0f
+          panY = 0f
           freeOrbit = false
         }
       }
     }
 
-    // Interactive 3-D Canvas (horizontal drag always spins yaw; vertical drag scrolls page unless ORBIT mode is active)
+    // Scale & Layer Filter Chips (Room / House / Property GPS + Walls / RF toggles)
+    FlowRow(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      MapControlChip("SCALE: $scaleLabel") { scaleMode = (scaleMode + 1) % 3 }
+      MapControlChip(if (showWalls) "WALLS: ON (${wireframeWalls.size})" else "WALLS: OFF") { showWalls = !showWalls }
+      MapControlChip(if (showRf) "RF RING: ON" else "RF RING: OFF") { showRf = !showRf }
+    }
+
+    // Interactive 3-D/4-D Wireframe Canvas (Tap any wall/node to inspect; ORBIT unlocks pinch-zoom + pan + 2-axis tilt!)
     Box(
       modifier =
         Modifier
           .fillMaxWidth()
-          .height(240.dp)
+          .height(if (expanded) 430.dp else 245.dp)
           .background(SolomonPrimeTokens.ObsidianPure, MAP_SHARP_SHAPE)
           .border(
             1.dp,
             if (freeOrbit) SolomonPrimeTokens.Cyan else SolomonPrimeTokens.CyanHairline,
             MAP_SHARP_SHAPE,
           )
+          .pointerInput(Unit) {
+            detectTapGestures { tapOffset ->
+              var best: Triple<String, Offset, String>? = null
+              var bestDist = 56f
+              for (t in lastHitTargets) {
+                val d = hypot(tapOffset.x - t.second.x, tapOffset.y - t.second.y)
+                if (d < bestDist) {
+                  bestDist = d
+                  best = t
+                }
+              }
+              if (best != null) {
+                selectedId = best.first
+                selectedInspection = best.third
+              } else {
+                selectedId = null
+                selectedInspection = null
+              }
+            }
+          }
           .pointerInput(freeOrbit) {
             if (freeOrbit) {
-              detectDragGestures { change, dragAmount ->
-                change.consume()
-                yawDeg = ((yawDeg + dragAmount.x * 0.45f) % 360f + 360f) % 360f
-                pitchDeg = (pitchDeg + dragAmount.y * 0.35f).coerceIn(16f, 84f)
+              detectTransformGestures { _, pan, gestureZoom, _ ->
+                if (kotlin.math.abs(gestureZoom - 1f) > 0.005f) {
+                  zoom = (zoom * gestureZoom).coerceIn(0.4f, 3.5f)
+                }
+                yawDeg = ((yawDeg + pan.x * 0.42f) % 360f + 360f) % 360f
+                pitchDeg = (pitchDeg + pan.y * 0.32f).coerceIn(14f, 86f)
               }
             } else {
               detectHorizontalDragGestures { change, dragAmount ->
@@ -383,29 +492,34 @@ fun SpatialSurvey3DMapCanvas(
           },
     ) {
       Canvas(modifier = Modifier.matchParentSize()) {
-        val cx = size.width / 2f
-        val cy = size.height * 0.56f
-        val ppm = (size.minDimension / 17.5f)
-        val gridHalf = 6
+        val cx = size.width / 2f + panX
+        val cy = size.height * 0.56f + panY
+        val ppm = (size.minDimension / (maxCoordExtent.toFloat() * 2.5f))
+        val gridHalf = maxCoordExtent
+        val gridStep = maxCoordExtent / 3.0
 
         fun proj(x: Double, y: Double, z: Double): Projected3DPoint =
           Spatial3DMath.project3D(x, y, z, yawDeg, pitchDeg, zoom, cx, cy, ppm)
 
-        // 1. 3-D Floor Grid (-6m .. +6m, step 2m)
+        lastHitTargets.clear()
+
+        // 1. 3-D Floor Grid (auto-scaled across Room / House / Property)
         val gridColor = SolomonPrimeTokens.SteelBlue.copy(alpha = 0.28f)
-        for (i in -gridHalf..gridHalf step 2) {
-          val a = proj(i.toDouble(), -gridHalf.toDouble(), 0.0)
-          val b = proj(i.toDouble(), gridHalf.toDouble(), 0.0)
+        for (idx in -3..3) {
+          val v = idx * gridStep
+          val a = proj(v, -gridHalf, 0.0)
+          val b = proj(v, gridHalf, 0.0)
           drawLine(gridColor, Offset(a.sx, a.sy), Offset(b.sx, b.sy), strokeWidth = 1f)
 
-          val c = proj(-gridHalf.toDouble(), i.toDouble(), 0.0)
-          val d = proj(gridHalf.toDouble(), i.toDouble(), 0.0)
+          val c = proj(-gridHalf, v, 0.0)
+          val d = proj(gridHalf, v, 0.0)
           drawLine(gridColor, Offset(c.sx, c.sy), Offset(d.sx, d.sy), strokeWidth = 1f)
         }
 
-        // 2. Concentric 3-D Range Rings (2m, 4m, 6m solid + 7.4m dashed UNLOCATED SIGNAL RING)
+        // 2. Concentric 3-D Range Rings + Dashed UNLOCATED SIGNAL RING
         val ringSteps = 48
-        for ((r, isOuter) in listOf(2.0 to false, 4.0 to false, 6.0 to false, 7.4 to true)) {
+        val rings = listOf(gridStep to false, (gridStep * 2.0) to false, gridHalf to false, (gridHalf * 1.18) to true)
+        for ((r, isOuter) in rings) {
           val path = Path()
           for (s in 0..ringSteps) {
             val ang = (2.0 * PI * s) / ringSteps
@@ -421,6 +535,52 @@ fun SpatialSurvey3DMapCanvas(
                 pathEffect = if (isOuter) PathEffect.dashPathEffect(floatArrayOf(8f, 6f)) else null,
               ),
           )
+        }
+
+        // 2B. 3-D / 4-D Wireframe House & Property Wall Planes (Depth/LiDAR, Sonic, Wi-Fi λ, Manual Trace)
+        if (showWalls && wireframeWalls.isNotEmpty()) {
+          val sortedWalls = wireframeWalls.sortedBy { w ->
+            proj((w.x1Meters + w.x2Meters) / 2.0, (w.y1Meters + w.y2Meters) / 2.0, w.heightZMeters / 2.0).depth
+          }
+          for (w in sortedWalls) {
+            val b1 = proj(w.x1Meters, w.y1Meters, w.baseZMeters)
+            val b2 = proj(w.x2Meters, w.y2Meters, w.baseZMeters)
+            val t1 = proj(w.x1Meters, w.y1Meters, w.baseZMeters + w.heightZMeters)
+            val t2 = proj(w.x2Meters, w.y2Meters, w.baseZMeters + w.heightZMeters)
+            val midB = proj((w.x1Meters + w.x2Meters) / 2.0, (w.y1Meters + w.y2Meters) / 2.0, w.baseZMeters)
+            val midT = proj((w.x1Meters + w.x2Meters) / 2.0, (w.y1Meters + w.y2Meters) / 2.0, w.baseZMeters + w.heightZMeters)
+            val isSel = selectedId == w.id
+            val baseColor = if (isSel) SolomonPrimeTokens.Cyan else Color(w.provenance.accentHex)
+            val alpha = (0.45f + w.confidence * 0.5f).coerceIn(0.45f, 0.98f)
+            val dashed = if (w.provenance == WallProvenance.WIFI_ATTENUATION) PathEffect.dashPathEffect(floatArrayOf(7f, 5f)) else null
+
+            // Translucent wireframe wall face
+            val face = Path().apply {
+              moveTo(b1.sx, b1.sy)
+              lineTo(b2.sx, b2.sy)
+              lineTo(t2.sx, t2.sy)
+              lineTo(t1.sx, t1.sy)
+              close()
+            }
+            drawPath(face, color = baseColor.copy(alpha = if (isSel) 0.24f else 0.11f))
+
+            // Floor edge, ceiling roofline, corner studs, and center wireframe rib
+            val strokeW = if (isSel) 2.8f else 1.8f
+            drawLine(baseColor.copy(alpha = alpha), Offset(b1.sx, b1.sy), Offset(b2.sx, b2.sy), strokeWidth = strokeW, pathEffect = dashed)
+            drawLine(baseColor.copy(alpha = alpha * 0.9f), Offset(t1.sx, t1.sy), Offset(t2.sx, t2.sy), strokeWidth = strokeW, pathEffect = dashed)
+            drawLine(baseColor.copy(alpha = alpha * 0.85f), Offset(b1.sx, b1.sy), Offset(t1.sx, t1.sy), strokeWidth = 1.4f, pathEffect = dashed)
+            drawLine(baseColor.copy(alpha = alpha * 0.85f), Offset(b2.sx, b2.sy), Offset(t2.sx, t2.sy), strokeWidth = 1.4f, pathEffect = dashed)
+            drawLine(baseColor.copy(alpha = alpha * 0.45f), Offset(midB.sx, midB.sy), Offset(midT.sx, midT.sy), strokeWidth = 1.0f)
+
+            val hitCenter = Offset((midB.sx + midT.sx) / 2f, (midB.sy + midT.sy) / 2f)
+            lastHitTargets.add(
+              Triple(
+                w.id,
+                hitCenter,
+                "${w.label} [${w.provenance.shortTag} · ${(w.confidence * 100).toInt()}%] · ${w.zone} · ${w.detailNote}",
+              ),
+            )
+          }
         }
 
         // 3. 3-D Coordinate Axes (X East, Y North, Z Altitude)
@@ -480,35 +640,98 @@ fun SpatialSurvey3DMapCanvas(
             )
           }
 
-          // Draw custom vector icon per device type!
+          // Draw custom vector icon per device type + register tap target for inspection!
+          val nodePos = Offset(top.sx, top.sy)
+          if (selectedId == node.id) {
+            drawCircle(SolomonPrimeTokens.Cyan, radius = 18f, center = nodePos, style = Stroke(2.2f))
+          }
           drawCustomDeviceIcon(
             type = node.iconType,
-            center = Offset(top.sx, top.sy),
+            center = nodePos,
             radius = (10.5f * top.scale).coerceIn(7f, 15f),
             color = accent,
+          )
+          lastHitTargets.add(
+            Triple(
+              node.id,
+              nodePos,
+              String.format(
+                Locale.US,
+                "%s [%s] · XYZ=(%.1f, %.1f, %.1fm) · %s",
+                node.label,
+                node.iconType.shortLabel,
+                node.xMeters,
+                node.yMeters,
+                node.zMeters,
+                if (node.isCalibratedCoordinate) "CALIBRATED" else "UNLOCATED RF RING",
+              ),
+            ),
           )
         }
       }
 
       // Corner HUD Overlays
       Text(
-        text = if (freeOrbit) "ORBIT LOCKED (YAW+TILT) · N↑ +Z(MINT)" else "SWIPE H:YAW · V:SCROLL · N↑ +Z(MINT)",
+        text = if (freeOrbit) "ORBIT+PINCH ZOOM · TAP TO INSPECT" else "H:YAW · V:SCROLL · TAP NODE/WALL",
         modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
         style = mobileCaption2,
         color = if (freeOrbit) SolomonPrimeTokens.Cyan else SolomonPrimeTokens.TextSecondary,
       )
       Text(
-        text = "ANCHORS:${savedAnchors.size} · PEERS:${connectedPeers.size} · RING:$perimeterCount",
+        text = "WALLS:${wireframeWalls.size} · PEERS:${connectedPeers.size} · RING:$perimeterCount",
         modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
         style = SolomonPrimeTokens.TabularReadoutStyle,
         color = SolomonPrimeTokens.Cyan,
       )
       Text(
-        text = if (triEstimate != null) "TRIANGULATED (UNVERIFIED)" else "OUTER DASHED RING = UNLOCATED SIGNALS",
+        text = if (triEstimate != null) "TRIANGULATED" else "SCALE:${scaleLabel} (${String.format(Locale.US, "%.0fm", maxCoordExtent * 2)})",
         modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
         style = mobileCaption2,
         color = if (triEstimate != null) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.StatusWarn,
       )
+    }
+
+    // Selected Wall / Node Tactical Inspector Readout (appears on tap!)
+    if (!selectedInspection.isNullOrBlank()) {
+      Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MAP_SHARP_SHAPE,
+        color = SolomonPrimeTokens.SlateGlass,
+        border = BorderStroke(1.dp, SolomonPrimeTokens.Cyan),
+      ) {
+        Text(
+          text = "INSPECT // $selectedInspection",
+          modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+          style = SolomonPrimeTokens.TabularReadoutStyle,
+          color = SolomonPrimeTokens.Cyan,
+        )
+      }
+    }
+
+    // 4-D Timeline Scrubber (X, Y, Z, T replay across recorded wall & environment scans)
+    if (wireframeWalls.isNotEmpty()) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Text(
+          text = if (timeFraction >= 0.99f) "4D T:LIVE" else String.format(Locale.US, "4D T:%d%%", (timeFraction * 100).toInt()),
+          style = SolomonPrimeTokens.TabularReadoutStyle,
+          color = SolomonPrimeTokens.StatusMint,
+        )
+        Slider(
+          value = timeFraction,
+          onValueChange = onTimeFractionChange,
+          valueRange = 0f..1f,
+          modifier = Modifier.weight(1f),
+          colors = SliderDefaults.colors(
+            thumbColor = SolomonPrimeTokens.Cyan,
+            activeTrackColor = SolomonPrimeTokens.Cyan,
+            inactiveTrackColor = SolomonPrimeTokens.SteelHairline,
+          ),
+        )
+      }
     }
 
     // Custom Device Icon Legend

@@ -21,6 +21,7 @@ import com.solomonprime.android.node.*
 import com.solomonprime.android.protocol.SolomonPrimeCanvasA2UIAction
 import com.solomonprime.android.tricorder.BluetoothPeerMesh
 import com.solomonprime.android.tricorder.DeviceKnowledgeBrainStore
+import com.solomonprime.android.tricorder.WireframeStructureStore
 import com.solomonprime.android.tricorder.ManualReferenceStore
 import com.solomonprime.android.voice.MicCaptureManager
 import com.solomonprime.android.voice.VoiceWakeManager
@@ -61,6 +62,11 @@ class NodeRuntime(context: Context) {
     DeviceKnowledgeBrainStore(
       read = { prefs.getString("tricorder.deviceKnowledgeBrain") },
       write = { prefs.commitString("tricorder.deviceKnowledgeBrain", it) },
+    )
+  val wireframeStore =
+    WireframeStructureStore(
+      read = { prefs.getString("tricorder.wireframeWalls") },
+      write = { prefs.commitString("tricorder.wireframeWalls", it) },
     )
   val peerMesh = BluetoothPeerMesh(appContext)
   private val deviceAuthStore = DeviceAuthStore(prefs)
