@@ -154,7 +154,9 @@ class BleRingGattClient(private val appContext: Context) {
     override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
       if (newState == BluetoothProfile.STATE_CONNECTED) {
         _state.value = _state.value.copy(connected = true, statusText = "DISCOVERING GATT SERVICES...")
-        gatt.discoverServices()
+        runCatching { gatt.discoverServices() }.onFailure {
+          _state.value = _state.value.copy(connected = false, statusText = "GATT DISCOVERY ERROR: ${it.javaClass.simpleName}")
+        }
       } else {
         _state.value = _state.value.copy(connected = false, statusText = "DISCONNECTED (STATUS $status)")
       }
@@ -167,8 +169,9 @@ class BleRingGattClient(private val appContext: Context) {
         return
       }
       val found = mutableListOf<GattCharacteristicSummary>()
-      for (svc in gatt.services) {
-        for (ch in svc.characteristics) {
+      val services = runCatching { gatt.services.orEmpty() }.getOrDefault(emptyList())
+      for (svc in services) {
+        for (ch in svc.characteristics.orEmpty()) {
           val shortSvc = svc.uuid.toString().substring(0, 8).uppercase(Locale.US)
           val shortCh = ch.uuid.toString().substring(0, 8).uppercase(Locale.US)
           found.add(
@@ -184,10 +187,9 @@ class BleRingGattClient(private val appContext: Context) {
       }
 
       _state.value = _state.value.copy(
-        statusText = "GATT READY (${gatt.services.size} SVC / ${found.size} CHARS)",
+        statusText = "GATT READY (${services.size} SVC / ${found.size} CHARS)",
         discoveredCharacteristics = found.take(28),
       )
-
     }
   }
 }

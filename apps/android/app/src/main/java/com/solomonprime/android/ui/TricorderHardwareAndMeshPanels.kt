@@ -471,11 +471,8 @@ fun BluetoothMeshAndTriangulationPanel(
             }
           }
           peer.lastPacket?.let { pkt ->
-            val az = pkt.azimuthDeg?.let { String.format(Locale.US, "AZ %.0f° (%s)", it, pkt.cameraFacing) } ?: "AZ --"
-            val snd = pkt.acousticPeakHz?.let { String.format(Locale.US, "%.0fHz/λ%.2fm", it, pkt.acousticWavelengthM ?: 0f) } ?: "SND --"
-            val opt = pkt.opticalWavelengthNm?.let { String.format(Locale.US, "OPT %.0fnm", it) } ?: "OPT --"
             Text(
-              text = "$az · $snd · $opt · EMF %.1fμT · BAT ${pkt.batteryPct}%".format(Locale.US, pkt.emfUt),
+              text = formatPeerMeshTelemetryLine(pkt),
               style = SolomonPrimeTokens.TabularReadoutStyle,
               color = SolomonPrimeTokens.TextSecondary,
             )
@@ -550,4 +547,12 @@ fun BluetoothMeshAndTriangulationPanel(
       }
     }
   }
+}
+
+internal fun formatPeerMeshTelemetryLine(pkt: com.solomonprime.android.tricorder.PeerMeshTelemetryPacket): String {
+  val az = pkt.azimuthDeg?.let { String.format(Locale.US, "AZ %.0f° (%s)", it, pkt.cameraFacing) } ?: "AZ --"
+  val snd = pkt.acousticPeakHz?.let { String.format(Locale.US, "%.0fHz/λ%.2fm", it, pkt.acousticWavelengthM ?: 0f) } ?: "SND --"
+  val opt = pkt.opticalWavelengthNm?.let { String.format(Locale.US, "OPT %.0fnm", it) } ?: "OPT --"
+  val emf = String.format(Locale.US, "%.1f", pkt.emfUt)
+  return "$az · $snd · $opt · EMF ${emf}μT · BAT ${pkt.batteryPct}%"
 }
