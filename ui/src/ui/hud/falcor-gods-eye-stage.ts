@@ -192,7 +192,7 @@ export class FalcorGodsEyeStageElement extends LitElement {
 
   override firstUpdated(): void {
     this.disposed = false;
-    const canvas = this.renderRoot.querySelector("canvas.reticle-layer");
+    const canvas = this.renderRoot.querySelector<HTMLCanvasElement>("canvas.reticle-layer");
     if (canvas && typeof ResizeObserver !== "undefined") {
       this.resizeObserver = new ResizeObserver(() => this.syncCanvasSize(canvas));
       this.resizeObserver.observe(this);
@@ -299,7 +299,7 @@ export class FalcorGodsEyeStageElement extends LitElement {
   }
 
   private drawFrame(dt: number): void {
-    const canvas = this.renderRoot.querySelector("canvas.reticle-layer");
+    const canvas = this.renderRoot.querySelector<HTMLCanvasElement>("canvas.reticle-layer");
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) {
       return;
