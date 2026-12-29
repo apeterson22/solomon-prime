@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -281,6 +283,7 @@ fun SpatialSurvey3DMapCanvas(
   var yawDeg by remember { mutableFloatStateOf(32f) }
   var pitchDeg by remember { mutableFloatStateOf(38f) }
   var zoom by remember { mutableFloatStateOf(1.0f) }
+  var freeOrbit by remember { mutableStateOf(false) }
 
   // Compute honest multi-modal triangulation if >= 2 anchored phone bearings exist
   val bearingObs = buildList {
@@ -340,27 +343,42 @@ fun SpatialSurvey3DMapCanvas(
         MapControlChip(if (pitchDeg > 72f) "3D" else "TOP") {
           pitchDeg = if (pitchDeg > 72f) 38f else 82f
         }
+        MapControlChip(if (freeOrbit) "SCROLL" else "ORBIT") {
+          freeOrbit = !freeOrbit
+        }
         MapControlChip("RST") {
           yawDeg = 32f
           pitchDeg = 38f
           zoom = 1.0f
+          freeOrbit = false
         }
       }
     }
 
-    // Full-Visibility Interactive 3-D Canvas (Drag to Orbit Yaw & Pitch!)
+    // Interactive 3-D Canvas (horizontal drag always spins yaw; vertical drag scrolls page unless ORBIT mode is active)
     Box(
       modifier =
         Modifier
           .fillMaxWidth()
-          .height(290.dp)
+          .height(240.dp)
           .background(SolomonPrimeTokens.ObsidianPure, MAP_SHARP_SHAPE)
-          .border(1.dp, SolomonPrimeTokens.CyanHairline, MAP_SHARP_SHAPE)
-          .pointerInput(Unit) {
-            detectDragGestures { change, dragAmount ->
-              change.consume()
-              yawDeg = ((yawDeg + dragAmount.x * 0.45f) % 360f + 360f) % 360f
-              pitchDeg = (pitchDeg + dragAmount.y * 0.35f).coerceIn(16f, 84f)
+          .border(
+            1.dp,
+            if (freeOrbit) SolomonPrimeTokens.Cyan else SolomonPrimeTokens.CyanHairline,
+            MAP_SHARP_SHAPE,
+          )
+          .pointerInput(freeOrbit) {
+            if (freeOrbit) {
+              detectDragGestures { change, dragAmount ->
+                change.consume()
+                yawDeg = ((yawDeg + dragAmount.x * 0.45f) % 360f + 360f) % 360f
+                pitchDeg = (pitchDeg + dragAmount.y * 0.35f).coerceIn(16f, 84f)
+              }
+            } else {
+              detectHorizontalDragGestures { change, dragAmount ->
+                change.consume()
+                yawDeg = ((yawDeg + dragAmount * 0.45f) % 360f + 360f) % 360f
+              }
             }
           },
     ) {
@@ -474,10 +492,10 @@ fun SpatialSurvey3DMapCanvas(
 
       // Corner HUD Overlays
       Text(
-        text = "DRAG TO ORBIT 3D · N↑ +Z(MINT)",
+        text = if (freeOrbit) "ORBIT LOCKED (YAW+TILT) · N↑ +Z(MINT)" else "SWIPE H:YAW · V:SCROLL · N↑ +Z(MINT)",
         modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
         style = mobileCaption2,
-        color = SolomonPrimeTokens.TextSecondary,
+        color = if (freeOrbit) SolomonPrimeTokens.Cyan else SolomonPrimeTokens.TextSecondary,
       )
       Text(
         text = "ANCHORS:${savedAnchors.size} · PEERS:${connectedPeers.size} · RING:$perimeterCount",
