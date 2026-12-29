@@ -120,6 +120,9 @@ fun PostOnboardingTabs(viewModel: MainViewModel, modifier: Modifier = Modifier) 
 
   val statusText by viewModel.statusText.collectAsState()
   val isConnected by viewModel.isConnected.collectAsState()
+  val remoteAddress by viewModel.remoteAddress.collectAsState()
+  val gatewayToken by viewModel.gatewayToken.collectAsState()
+  val displayName by viewModel.displayName.collectAsState()
 
   val statusVisual =
     remember(statusText, isConnected) {
@@ -213,6 +216,10 @@ fun PostOnboardingTabs(viewModel: MainViewModel, modifier: Modifier = Modifier) 
               ringGatt = ringGatt,
               peerMesh = peerMesh,
               manualReferences = viewModel.manualReferences,
+              deviceKnowledgeBrain = viewModel.deviceKnowledgeBrain,
+              localActorName = displayName,
+              controllerBaseUrl = remoteAddress,
+              controllerBearerToken = gatewayToken,
             )
           HomeTab.Map ->
             TricorderDeckScreen(
@@ -223,6 +230,10 @@ fun PostOnboardingTabs(viewModel: MainViewModel, modifier: Modifier = Modifier) 
               initialMap = true,
               manualReferences = viewModel.manualReferences,
               peerMesh = peerMesh,
+              deviceKnowledgeBrain = viewModel.deviceKnowledgeBrain,
+              localActorName = displayName,
+              controllerBaseUrl = remoteAddress,
+              controllerBearerToken = gatewayToken,
             )
           HomeTab.Settings ->
             Column(modifier = Modifier.fillMaxSize()) {
