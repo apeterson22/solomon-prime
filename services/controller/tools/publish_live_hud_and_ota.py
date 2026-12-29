@@ -103,7 +103,7 @@ def write_atomic_json(target: Path, doc: dict[str, Any]) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.parent / f".{target.name}.tmp"
     tmp.write_text(json.dumps(doc, separators=(",", ":"), sort_keys=True), encoding="utf-8")
-    os.chmod(tmp, 0o644)
+    os.chmod(tmp, 0o600)
     os.replace(tmp, target)
 
 
@@ -125,7 +125,7 @@ def sync_static_ota_links(ota_store: MobileOtaStore, deck_static_dir: Path) -> N
             if need_copy:
                 tmp_apk = web_ota / f".solomonprime-{flavor}.apk.tmp"
                 shutil.copyfile(src_apk, tmp_apk)
-                os.chmod(tmp_apk, 0o644)
+                os.chmod(tmp_apk, 0o600)
                 os.replace(tmp_apk, dst_apk)
             entry["deck_download_href"] = f"ota/solomonprime-{flavor}.apk"
     write_atomic_json(web_ota / "manifest.json", browser_manifest)
