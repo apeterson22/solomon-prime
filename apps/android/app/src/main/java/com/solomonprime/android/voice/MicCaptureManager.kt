@@ -10,7 +10,9 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
 import androidx.core.content.ContextCompat
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -39,11 +41,13 @@ class MicCaptureManager(
   private val context: Context,
   private val scope: CoroutineScope,
   private val sendToGateway: suspend (String) -> String?,
+  private val sendViaHttpController: (suspend (String) -> String?)? = null,
 ) {
   companion object {
-    private const val speechMinSessionMs = 30_000L
-    private const val speechCompleteSilenceMs = 1_500L
-    private const val speechPossibleSilenceMs = 900L
+    // Fast conversational turn-taking (not 30s dictation queuing)
+    private const val speechMinSessionMs = 1_000L
+    private const val speechCompleteSilenceMs = 750L
+    private const val speechPossibleSilenceMs = 500L
     private const val maxConversationEntries = 40
     private const val pendingRunTimeoutMs = 45_000L
   }
@@ -90,14 +94,48 @@ class MicCaptureManager(
   private var restartJob: Job? = null
   private var pendingRunTimeoutJob: Job? = null
   private var stopRequested = false
+  private var tts: TextToSpeech? = null
+  @Volatile private var ttsReady = false
+
+  private fun ensureTts() {
+    if (tts != null) return
+    runCatching {
+      tts = TextToSpeech(context.applicationContext) { status ->
+        if (status == TextToSpeech.SUCCESS) {
+          tts?.setLanguage(Locale.US)
+          tts?.setPitch(0.88f)
+          tts?.setSpeechRate(1.06f)
+          ttsReady = true
+        }
+      }
+    }
+  }
+
+  private fun speakReply(text: String) {
+    val clean = text.trim()
+    if (clean.isEmpty()) return
+    ensureTts()
+    if (ttsReady) {
+      runCatching {
+        tts?.speak(clean.take(500), TextToSpeech.QUEUE_FLUSH, null, "sp-voice-${System.nanoTime()}")
+      }
+    }
+  }
+
+  private fun stopSpeaking() {
+    runCatching { tts?.stop() }
+  }
 
   fun setMicEnabled(enabled: Boolean) {
     if (_micEnabled.value == enabled) return
     _micEnabled.value = enabled
     if (enabled) {
+      ensureTts()
+      stopSpeaking()
       start()
       sendQueuedIfIdle()
     } else {
+      stopSpeaking()
       stop()
       flushSessionToQueue()
       sendQueuedIfIdle()
@@ -278,10 +316,20 @@ class MicCaptureManager(
     _isSending.value = true
     pendingRunTimeoutJob?.cancel()
     pendingRunTimeoutJob = null
-    _statusText.value = if (_micEnabled.value) "Listening · sending queued voice" else "Sending queued voice"
+    _statusText.value = if (_micEnabled.value) "Thinking…" else "Sending voice turn…"
 
+    val httpSender = sendViaHttpController
     scope.launch {
       try {
+        if (httpSender != null) {
+          val directReply = httpSender(next.text)
+          if (directReply != null) {
+            upsertPendingAssistant(text = directReply.trim(), isStreaming = false)
+            speakReply(directReply)
+            completePendingTurn()
+            return@launch
+          }
+        }
         val runId = sendToGateway(next.text)
         pendingRunId = runId
         if (runId == null) {
@@ -438,7 +486,10 @@ class MicCaptureManager(
         _isListening.value = true
       }
 
-      override fun onBeginningOfSpeech() {}
+      override fun onBeginningOfSpeech() {
+        // Instant barge-in: stop SolomonPrime TTS as soon as the operator begins speaking.
+        stopSpeaking()
+      }
 
       override fun onRmsChanged(rmsdB: Float) {
         val level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f)

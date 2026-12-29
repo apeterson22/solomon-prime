@@ -47,6 +47,7 @@ import com.solomonprime.android.edge.RootedEdgeController
 import com.solomonprime.android.tricorder.BleRingGattClient
 import com.solomonprime.android.tricorder.BleRingGattState
 import com.solomonprime.android.tricorder.BleMetadataAndContactMapper
+import com.solomonprime.android.tricorder.BluetoothPeerMesh
 import com.solomonprime.android.tricorder.EmSpectrumSnapshot
 import com.solomonprime.android.tricorder.FoldablePosture
 import com.solomonprime.android.tricorder.ManualReferenceStore
@@ -58,10 +59,12 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 
 private enum class TricorderSubDeck(val title: String) {
-  SPECTRUM("EM SPECTRUM"),
+  SPECTRUM("EM / RF"),
+  CAM_SOUND("CAM / SND"),
+  MESH_TRIANG("MESH / TRI"),
   MAP("MAP"),
   SENSORS("SENSORS"),
-  EDGE_ROOT("EDGE / HARDWARE"),
+  EDGE_ROOT("EDGE"),
 }
 
 private val SHARP_SHAPE = RoundedCornerShape(SolomonPrimeTokens.CornerRadiusSharp)
@@ -100,6 +103,7 @@ fun TricorderDeckScreen(
   modifier: Modifier = Modifier,
   initialMap: Boolean = false,
   manualReferences: ManualReferenceStore? = null,
+  peerMesh: BluetoothPeerMesh? = null,
 ) {
   val telemetry by controller.telemetry.collectAsState()
   val ringState by ringGatt.state.collectAsState()
@@ -257,6 +261,30 @@ fun TricorderDeckScreen(
                 },
               )
             }
+          }
+        }
+      }
+
+      TricorderSubDeck.CAM_SOUND -> {
+        CameraAndAcousticScanPanel(
+          telemetry = telemetry,
+          controller = controller,
+          modifier = contentModifier,
+        )
+      }
+
+      TricorderSubDeck.MESH_TRIANG -> {
+        if (peerMesh != null) {
+          BluetoothMeshAndTriangulationPanel(
+            telemetry = telemetry,
+            controller = controller,
+            peerMesh = peerMesh,
+            manualReferences = manualReferences,
+            modifier = contentModifier,
+          )
+        } else {
+          HudDeckCard {
+            Text("BT MESH UNAVAILABLE", style = mobileCaption1, color = SolomonPrimeTokens.StatusWarn)
           }
         }
       }
