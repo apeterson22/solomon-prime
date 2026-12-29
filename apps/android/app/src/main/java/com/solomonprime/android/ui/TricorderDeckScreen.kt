@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import com.solomonprime.android.BuildConfig
 import com.solomonprime.android.edge.AllowlistedRootAction
 import com.solomonprime.android.edge.RootedEdgeController
+import com.solomonprime.android.node.ControllerOtaUpdater
+import com.solomonprime.android.node.MobileOtaCheckResult
 import com.solomonprime.android.tricorder.AcousticSonarMatrixEngine
 import com.solomonprime.android.tricorder.BleRingGattClient
 import com.solomonprime.android.tricorder.BleRingGattState
@@ -139,6 +141,22 @@ fun TricorderDeckScreen(
   var rootApprovalId by remember { mutableStateOf("") }
   var rootReviewNote by remember { mutableStateOf("") }
   var rootActionStatus by remember { mutableStateOf("ROOT POLICY: EDGE_ROOT_FEATURES_ENABLED=false") }
+  val otaContext = LocalContext.current
+  val otaScope = rememberCoroutineScope()
+  var otaCheckResult by remember { mutableStateOf<MobileOtaCheckResult?>(null) }
+  var otaBusy by remember { mutableStateOf(false) }
+  var otaStatusLine by remember { mutableStateOf("WIRELESS OTA: READY TO CHECK SOLOMONPRIME") }
+
+  // Auto-check wireless OTA manifest from SolomonPrime controller on launch & every 5 minutes
+  LaunchedEffect(controllerBaseUrl, controllerBearerToken) {
+    if (controllerBaseUrl.isNullOrBlank()) return@LaunchedEffect
+    while (true) {
+      val res = ControllerOtaUpdater.checkForUpdate(controllerBaseUrl, controllerBearerToken)
+      otaCheckResult = res
+      if (!otaBusy) otaStatusLine = res.statusMessage
+      delay(300_000L)
+    }
+  }
 
   val rootedController = remember {
     RootedEdgeController(
@@ -196,6 +214,36 @@ fun TricorderDeckScreen(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           Text(text = "OLED SAFE", style = mobileCaption2, color = SolomonPrimeTokens.TextSecondary)
           Switch(checked = amoledSafeMode, onCheckedChange = onAmoledSafeModeChange)
+        }
+      }
+      val readyEntry = otaCheckResult?.remoteEntry?.takeIf { otaCheckResult?.updateAvailable == true }
+      if (readyEntry != null) {
+        Spacer(modifier = Modifier.height(6.dp))
+        Surface(
+          modifier = Modifier.fillMaxWidth().clickable(enabled = !otaBusy) {
+            otaBusy = true
+            otaScope.launch {
+              val outcome = ControllerOtaUpdater.downloadVerifyAndInstall(
+                context = otaContext,
+                controllerBaseUrl = controllerBaseUrl,
+                bearerToken = controllerBearerToken,
+                entry = readyEntry,
+                onProgress = { otaStatusLine = it },
+              )
+              otaStatusLine = outcome.getOrElse { "OTA ERROR: ${it.message ?: it.javaClass.simpleName}" }
+              otaBusy = false
+            }
+          },
+          shape = SHARP_SHAPE,
+          color = SolomonPrimeTokens.StatusMintSoft,
+          border = BorderStroke(1.dp, SolomonPrimeTokens.StatusMint),
+        ) {
+          Text(
+            text = if (otaBusy) otaStatusLine else "WIRELESS OTA READY: v${readyEntry.versionName} (#${readyEntry.versionCode}) — TAP TO UPDATE",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            style = mobileCaption2,
+            color = SolomonPrimeTokens.StatusMint,
+          )
         }
       }
     }
@@ -399,6 +447,38 @@ fun TricorderDeckScreen(
               } else {
                 "BLOCKED [${action.name}]: ${res.errorMessage}"
               }
+          },
+          otaCheckResult = otaCheckResult,
+          otaBusy = otaBusy,
+          otaStatusLine = otaStatusLine,
+          onCheckOta = {
+            if (!otaBusy) {
+              otaBusy = true
+              otaStatusLine = "CHECKING SOLOMONPRIME OTA MANIFEST..."
+              otaScope.launch {
+                val res = ControllerOtaUpdater.checkForUpdate(controllerBaseUrl, controllerBearerToken)
+                otaCheckResult = res
+                otaStatusLine = res.statusMessage
+                otaBusy = false
+              }
+            }
+          },
+          onInstallOta = {
+            val entry = otaCheckResult?.remoteEntry
+            if (!otaBusy && entry != null) {
+              otaBusy = true
+              otaScope.launch {
+                val outcome = ControllerOtaUpdater.downloadVerifyAndInstall(
+                  context = otaContext,
+                  controllerBaseUrl = controllerBaseUrl,
+                  bearerToken = controllerBearerToken,
+                  entry = entry,
+                  onProgress = { otaStatusLine = it },
+                )
+                otaStatusLine = outcome.getOrElse { "OTA ERROR: ${it.message ?: it.javaClass.simpleName}" }
+                otaBusy = false
+              }
+            }
           },
           modifier = contentModifier,
         )
@@ -1346,8 +1426,62 @@ private fun EdgeHardwareAndRootPanel(
   statusText: String,
   onRunRootAction: (AllowlistedRootAction) -> Unit,
   modifier: Modifier = Modifier,
+  otaCheckResult: MobileOtaCheckResult? = null,
+  otaBusy: Boolean = false,
+  otaStatusLine: String = "",
+  onCheckOta: () -> Unit = {},
+  onInstallOta: () -> Unit = {},
 ) {
   LazyColumn(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    item {
+      HudDeckCard {
+        Text("SOLOMONPRIME WIRELESS OTA UPDATER", style = SolomonPrimeTokens.SectionHeadingStyle, color = SolomonPrimeTokens.Cyan)
+        Spacer(modifier = Modifier.height(6.dp))
+        SensorRow("INSTALLED BUILD", "v${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE}) · ${ControllerOtaUpdater.activeFlavorName()}")
+        otaCheckResult?.remoteEntry?.let { remote ->
+          SensorRow(
+            "CONTROLLER OTA",
+            "v${remote.versionName} (#${remote.versionCode}) · ${remote.sha256.take(8)}",
+            valueColor = if (otaCheckResult.updateAvailable) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.TextSecondary,
+          )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+          text = otaStatusLine,
+          style = mobileCaption2,
+          color = if (otaCheckResult?.updateAvailable == true) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.TextSecondary,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Surface(
+            modifier = Modifier.weight(1f).clickable(enabled = !otaBusy, onClick = onCheckOta),
+            shape = SHARP_SHAPE,
+            color = SolomonPrimeTokens.CyanSoft,
+            border = BorderStroke(1.dp, SolomonPrimeTokens.Cyan),
+          ) {
+            Box(modifier = Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+              Text(if (otaBusy) "WORKING..." else "CHECK OTA", style = mobileCaption2, color = SolomonPrimeTokens.Cyan)
+            }
+          }
+          if (otaCheckResult?.remoteEntry != null) {
+            Surface(
+              modifier = Modifier.weight(1f).clickable(enabled = !otaBusy, onClick = onInstallOta),
+              shape = SHARP_SHAPE,
+              color = SolomonPrimeTokens.StatusMintSoft,
+              border = BorderStroke(1.dp, SolomonPrimeTokens.StatusMint),
+            ) {
+              Box(modifier = Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                Text(
+                  if (otaCheckResult.updateAvailable) "INSTALL UPDATE" else "REINSTALL OTA",
+                  style = mobileCaption2,
+                  color = SolomonPrimeTokens.StatusMint,
+                )
+              }
+            }
+          }
+        }
+      }
+    }
     item {
       HudDeckCard {
         Text("CAPABILITY FLAGS & ALLOWLISTED ROOT", style = SolomonPrimeTokens.SectionHeadingStyle, color = SolomonPrimeTokens.Cyan)
