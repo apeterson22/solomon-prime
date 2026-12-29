@@ -62,3 +62,9 @@ Sources/Voice/VoiceWakePreferences.swift
 ../../Swabble/Sources/SwabbleKit/WakeWordGate.swift
 Sources/Voice/TalkModeManager.swift
 Sources/Voice/TalkOrbOverlay.swift
+Sources/Tricorder/SolomonPrimeTokens.swift
+Sources/Tricorder/BleMetadataAndContactMapper.swift
+Sources/Tricorder/CoreBluetoothTricorderScanner.swift
+Sources/Tricorder/HttpRestControllerClient.swift
+Sources/Tricorder/TricorderDeckView.swift
+Tests/TricorderBleAndControllerTests.swift

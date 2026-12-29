@@ -23,13 +23,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ScreenShare
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,10 +43,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.solomonprime.android.MainViewModel
+import com.solomonprime.android.tricorder.DeviceHardwareCapabilities
+import com.solomonprime.android.tricorder.BleRingGattClient
+import com.solomonprime.android.tricorder.TricorderSensorController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 private enum class HomeTab(
   val label: String,
@@ -51,6 +61,8 @@ private enum class HomeTab(
 ) {
   Connect(label = "Connect", icon = Icons.Default.CheckCircle),
   Chat(label = "Chat", icon = Icons.Default.ChatBubble),
+  Tricorder(label = "Scan", icon = Icons.Default.Sensors),
+  Map(label = "Map", icon = Icons.Default.Map),
   Voice(label = "Voice", icon = Icons.Default.RecordVoiceOver),
   Screen(label = "Screen", icon = Icons.AutoMirrored.Filled.ScreenShare),
   Settings(label = "Settings", icon = Icons.Default.Settings),
@@ -66,7 +78,25 @@ private enum class StatusVisual {
 
 @Composable
 fun PostOnboardingTabs(viewModel: MainViewModel, modifier: Modifier = Modifier) {
-  var activeTab by rememberSaveable { mutableStateOf(HomeTab.Connect) }
+  val context = LocalContext.current
+  val defaultAmoled = remember(context) { DeviceHardwareCapabilities.probe(context).isLikelyAmoled }
+  var activeTab by rememberSaveable { mutableStateOf(HomeTab.Tricorder) }
+  var amoledSafeMode by rememberSaveable { mutableStateOf(defaultAmoled) }
+  val sensorController = remember(context) { TricorderSensorController(context.applicationContext) }
+  val ringGatt = remember(context) { BleRingGattClient(context.applicationContext) }
+  val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+  val surveyActive =
+    (activeTab == HomeTab.Tricorder || activeTab == HomeTab.Map) &&
+      lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+  DisposableEffect(sensorController, ringGatt, surveyActive) {
+    if (surveyActive) sensorController.start()
+    onDispose {
+      if (surveyActive) {
+        sensorController.stop()
+        ringGatt.disconnect()
+      }
+    }
+  }
 
   val statusText by viewModel.statusText.collectAsState()
   val isConnected by viewModel.isConnected.collectAsState()
@@ -117,6 +147,22 @@ fun PostOnboardingTabs(viewModel: MainViewModel, modifier: Modifier = Modifier) 
       when (activeTab) {
         HomeTab.Connect -> ConnectTabScreen(viewModel = viewModel)
         HomeTab.Chat -> ChatSheet(viewModel = viewModel)
+        HomeTab.Tricorder ->
+          TricorderDeckScreen(
+            amoledSafeMode = amoledSafeMode,
+            onAmoledSafeModeChange = { amoledSafeMode = it },
+            controller = sensorController,
+            ringGatt = ringGatt,
+          )
+        HomeTab.Map ->
+          TricorderDeckScreen(
+            amoledSafeMode = amoledSafeMode,
+            onAmoledSafeModeChange = { amoledSafeMode = it },
+            controller = sensorController,
+            ringGatt = ringGatt,
+            initialMap = true,
+            manualReferences = viewModel.manualReferences,
+          )
         HomeTab.Voice -> VoiceTabScreen(viewModel = viewModel)
         HomeTab.Screen -> ScreenTabScreen(viewModel = viewModel)
         HomeTab.Settings -> SettingsSheet(viewModel = viewModel)
@@ -182,28 +228,28 @@ private fun TopStatusBar(
           mobileSuccessSoft,
           mobileSuccess,
           mobileSuccess,
-          Color(0xFFCFEBD8),
+          SolomonPrimeTokens.StatusMint,
         )
       StatusVisual.Connecting ->
         listOf(
           mobileAccentSoft,
           mobileAccent,
           mobileAccent,
-          Color(0xFFD5E2FA),
+          SolomonPrimeTokens.Cyan,
         )
       StatusVisual.Warning ->
         listOf(
           mobileWarningSoft,
           mobileWarning,
           mobileWarning,
-          Color(0xFFEED8B8),
+          SolomonPrimeTokens.StatusWarn,
         )
       StatusVisual.Error ->
         listOf(
           mobileDangerSoft,
           mobileDanger,
           mobileDanger,
-          Color(0xFFF3C8C8),
+          SolomonPrimeTokens.StatusError,
         )
       StatusVisual.Offline ->
         listOf(
@@ -216,23 +262,24 @@ private fun TopStatusBar(
 
   Surface(
     modifier = Modifier.fillMaxWidth().windowInsetsPadding(safeInsets),
-    color = Color.Transparent,
+    color = SolomonPrimeTokens.Obsidian,
+    border = BorderStroke(1.dp, SolomonPrimeTokens.SteelHairline),
     shadowElevation = 0.dp,
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.SpaceBetween,
     ) {
       Text(
-        text = "SolomonPrime",
+        text = "SOLOMONPRIME",
         style = mobileTitle2,
-        color = mobileText,
+        color = SolomonPrimeTokens.Cyan,
       )
       Surface(
-        shape = RoundedCornerShape(999.dp),
+        shape = RoundedCornerShape(SolomonPrimeTokens.CornerRadiusSharp),
         color = chipBg,
-        border = androidx.compose.foundation.BorderStroke(1.dp, chipBorder),
+        border = BorderStroke(1.dp, chipBorder),
       ) {
         Row(
           modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -242,12 +289,12 @@ private fun TopStatusBar(
           Surface(
             modifier = Modifier.padding(top = 1.dp),
             color = chipDot,
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(1.dp),
           ) {
-            Box(modifier = Modifier.padding(4.dp))
+            Box(modifier = Modifier.padding(3.dp))
           }
           Text(
-            text = statusText.trim().ifEmpty { "Offline" },
+            text = statusText.trim().ifEmpty { "OFFLINE" }.uppercase(),
             style = mobileCaption1,
             color = chipText,
             maxLines = 1,
@@ -272,32 +319,32 @@ private fun BottomTabBar(
   ) {
     Surface(
       modifier = Modifier.fillMaxWidth(),
-      color = Color.White.copy(alpha = 0.97f),
-      shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-      border = BorderStroke(1.dp, mobileBorder),
-      shadowElevation = 6.dp,
+      color = SolomonPrimeTokens.SlateGlass,
+      shape = RoundedCornerShape(SolomonPrimeTokens.CornerRadiusSharp),
+      border = BorderStroke(1.dp, SolomonPrimeTokens.SteelHairline),
+      shadowElevation = 0.dp,
     ) {
       Row(
         modifier =
           Modifier
             .fillMaxWidth()
             .windowInsetsPadding(safeInsets)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         HomeTab.entries.forEach { tab ->
           val active = tab == activeTab
           Surface(
             onClick = { onSelect(tab) },
-            modifier = Modifier.weight(1f).heightIn(min = 58.dp),
-            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+            shape = RoundedCornerShape(SolomonPrimeTokens.CornerRadiusSharp),
             color = if (active) mobileAccentSoft else Color.Transparent,
-            border = if (active) BorderStroke(1.dp, Color(0xFFD5E2FA)) else null,
+            border = if (active) BorderStroke(1.dp, SolomonPrimeTokens.Cyan) else null,
             shadowElevation = 0.dp,
           ) {
             Column(
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 7.dp),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
               horizontalAlignment = Alignment.CenterHorizontally,
               verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
@@ -307,9 +354,11 @@ private fun BottomTabBar(
                 tint = if (active) mobileAccent else mobileTextTertiary,
               )
               Text(
-                text = tab.label,
+                text = tab.label.uppercase(),
                 color = if (active) mobileAccent else mobileTextSecondary,
                 style = mobileCaption2.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
             }
           }

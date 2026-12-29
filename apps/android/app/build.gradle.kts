@@ -18,13 +18,28 @@ android {
 
   defaultConfig {
     applicationId = "com.solomonprime.android"
-    minSdk = 31
+    minSdk = 24
     targetSdk = 36
-    versionCode = 202602260
-    versionName = "2026.2.26"
+    versionCode = 202612280
+    versionName = "2026.12.28"
     ndk {
       // Support all major ABIs — native libs are tiny (~47 KB per ABI)
       abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+    }
+    buildConfigField("boolean", "EDGE_ROOT_FEATURES_ENABLED_DEFAULT", "false")
+  }
+
+  flavorDimensions += "profile"
+  productFlavors {
+    create("standardRemote") {
+      dimension = "profile"
+      buildConfigField("boolean", "ROOTED_EDGE_PROFILE", "false")
+      buildConfigField("String", "PROFILE_ID", "\"standard_remote\"")
+    }
+    create("rootedEdge") {
+      dimension = "profile"
+      buildConfigField("boolean", "ROOTED_EDGE_PROFILE", "true")
+      buildConfigField("String", "PROFILE_ID", "\"rooted_edge\"")
     }
   }
 
@@ -33,9 +48,11 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      buildConfigField("boolean", "ALLOW_LOOPBACK_CLEARTEXT", "false")
     }
     debug {
       isMinifyEnabled = false
+      buildConfigField("boolean", "ALLOW_LOOPBACK_CLEARTEXT", "true")
     }
   }
 
@@ -63,6 +80,7 @@ android {
 
   lint {
     disable += setOf(
+      "AndroidGradlePluginVersion",
       "GradleDependency",
       "IconLauncherShape",
       "NewerVersionAvailable",
@@ -81,13 +99,13 @@ androidComponents {
       .filterIsInstance<VariantOutputImpl>()
       .forEach { output ->
         val versionName = output.versionName.orNull ?: "0"
-        val buildType = variant.buildType
-
-        val outputFileName = "solomonprime-${versionName}-${buildType}.apk"
-        output.outputFileName = outputFileName
+        val flavor = variant.flavorName?.takeIf { it.isNotBlank() } ?: "default"
+        val buildType = variant.buildType ?: "debug"
+        output.outputFileName = "solomonprime-${flavor}-${versionName}-${buildType}.apk"
       }
   }
 }
+
 kotlin {
   compilerOptions {
     jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
@@ -105,11 +123,18 @@ dependencies {
   implementation("androidx.activity:activity-compose:1.12.2")
   implementation("androidx.webkit:webkit:1.15.0")
 
+  // Foldable / hinge posture adaptation (tabletop / flex / open layout)
+  implementation("androidx.window:window:1.3.0")
+  // Boot-persistent periodic telemetry sync alongside foreground service
+  implementation("androidx.work:work-runtime-ktx:2.10.0")
+
+  // Scoped allowlisted root IPC (strictly gated behind EDGE_ROOT_FEATURES_ENABLED=false default)
+  implementation("com.github.topjohnwu.libsu:core:6.0.0")
+  implementation("com.github.topjohnwu.libsu:service:6.0.0")
+
   implementation("androidx.compose.ui:ui")
   implementation("androidx.compose.ui:ui-tooling-preview")
   implementation("androidx.compose.material3:material3")
-  // material-icons-extended pulled in full icon set (~20 MB DEX). Only ~18 icons used.
-  // R8 will tree-shake unused icons when minify is enabled on release builds.
   implementation("androidx.compose.material:material-icons-extended")
   implementation("androidx.navigation:navigation-compose:2.9.7")
 
@@ -134,7 +159,7 @@ dependencies {
   // Google AI Edge SDK for on-device Gemini Nano
   implementation("com.google.ai.client.generativeai:generativeai:0.9.0")
 
-  // CameraX (for node.invoke camera.* parity)
+  // CameraX (opt-in snapshot/vision hook, approval-gated)
   implementation("androidx.camera:camera-core:1.5.2")
   implementation("androidx.camera:camera-camera2:1.5.2")
   implementation("androidx.camera:camera-lifecycle:1.5.2")
@@ -142,7 +167,7 @@ dependencies {
   implementation("androidx.camera:camera-view:1.5.2")
   implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 
-  // Unicast DNS-SD (Wide-Area Bonjour) for tailnet discovery domains.
+  // Unicast DNS-SD (Wide-Area Bonjour) for tailnet discovery domains
   implementation("dnsjava:dnsjava:3.6.4")
 
   testImplementation("junit:junit:4.13.2")

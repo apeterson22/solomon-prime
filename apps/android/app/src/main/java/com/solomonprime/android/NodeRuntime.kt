@@ -10,6 +10,7 @@ import com.solomonprime.android.chat.ChatMessage
 import com.solomonprime.android.chat.ChatPendingToolCall
 import com.solomonprime.android.chat.ChatSessionEntry
 import com.solomonprime.android.chat.OutgoingAttachment
+import com.solomonprime.android.edge.RemoteEndpointValidator
 import com.solomonprime.android.gateway.DeviceAuthStore
 import com.solomonprime.android.gateway.DeviceIdentityStore
 import com.solomonprime.android.gateway.GatewayDiscovery
@@ -18,6 +19,7 @@ import com.solomonprime.android.gateway.GatewaySession
 import com.solomonprime.android.gateway.probeGatewayTlsFingerprint
 import com.solomonprime.android.node.*
 import com.solomonprime.android.protocol.SolomonPrimeCanvasA2UIAction
+import com.solomonprime.android.tricorder.ManualReferenceStore
 import com.solomonprime.android.voice.MicCaptureManager
 import com.solomonprime.android.voice.VoiceWakeManager
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +38,11 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 class NodeRuntime(context: Context) {
@@ -43,6 +50,11 @@ class NodeRuntime(context: Context) {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
   val prefs = SecurePrefs(appContext)
+  val manualReferences =
+    ManualReferenceStore(
+      read = { prefs.getString("tricorder.manualReferences") },
+      write = { prefs.commitString("tricorder.manualReferences", it) },
+    )
   private val deviceAuthStore = DeviceAuthStore(prefs)
   val canvas = CanvasController()
   val camera = CameraCaptureManager(appContext)
@@ -89,7 +101,69 @@ class NodeRuntime(context: Context) {
     get() = micCapture.isListening
 
   val talkIsSpeaking: StateFlow<Boolean>
-    get() = micCapture.isSpeaking
+    get() = micCapture.isSending
+
+  val micEnabled: StateFlow<Boolean>
+    get() = micCapture.micEnabled
+
+  val micIsListening: StateFlow<Boolean>
+    get() = micCapture.isListening
+
+  val micStatusText: StateFlow<String>
+    get() = micCapture.statusText
+
+  val micLiveTranscript: StateFlow<String?>
+    get() = micCapture.liveTranscript
+
+  val micQueuedMessages: StateFlow<List<String>>
+    get() = micCapture.queuedMessages
+
+  val micConversation: StateFlow<List<com.solomonprime.android.voice.VoiceConversationEntry>>
+    get() = micCapture.conversation
+
+  val micInputLevel: StateFlow<Float>
+    get() = micCapture.inputLevel
+
+  val micIsSending: StateFlow<Boolean>
+    get() = micCapture.isSending
+
+  val onboardingCompleted: StateFlow<Boolean>
+    get() = prefs.onboardingCompleted
+
+  val isNodeConnected: StateFlow<Boolean>
+    get() = _isConnected.asStateFlow()
+
+  private val _canvasCurrentUrl = MutableStateFlow<String?>(null)
+  val canvasCurrentUrl: StateFlow<String?> = _canvasCurrentUrl.asStateFlow()
+
+  private val _canvasA2uiHydrated = MutableStateFlow(true)
+  val canvasA2uiHydrated: StateFlow<Boolean> = _canvasA2uiHydrated.asStateFlow()
+
+  private val _canvasRehydratePending = MutableStateFlow(false)
+  val canvasRehydratePending: StateFlow<Boolean> = _canvasRehydratePending.asStateFlow()
+
+  private val _canvasRehydrateErrorText = MutableStateFlow<String?>(null)
+  val canvasRehydrateErrorText: StateFlow<String?> = _canvasRehydrateErrorText.asStateFlow()
+
+  fun setMicEnabled(enabled: Boolean) {
+    micCapture.setMicEnabled(enabled)
+  }
+
+  fun setGatewayPassword(password: String) {
+    prefs.setGatewayPassword(password)
+  }
+
+  fun setOnboardingCompleted(completed: Boolean) {
+    prefs.setOnboardingCompleted(completed)
+  }
+
+  fun requestCanvasRehydrate(source: String = "manual") {
+    _canvasRehydratePending.value = false
+    _canvasRehydrateErrorText.value = null
+    if (source.isNotBlank()) {
+      _canvasA2uiHydrated.value = true
+    }
+  }
 
   private val _devicePairingStatusText = MutableStateFlow("Not paired")
   val devicePairingStatusText: StateFlow<String> = _devicePairingStatusText.asStateFlow()
@@ -113,13 +187,14 @@ class NodeRuntime(context: Context) {
   private val cameraHandler: CameraHandler = CameraHandler(
     appContext = appContext,
     camera = camera,
-    prefs = prefs,
-    connectedEndpoint = { connectedEndpoint },
     externalAudioCaptureActive = externalAudioCaptureActive,
     showCameraHud = ::showCameraHud,
     triggerCameraFlash = ::triggerCameraFlash,
     invokeErrorFromThrowable = { invokeErrorFromThrowable(it) },
   )
+
+  private val deviceHandler: DeviceHandler = DeviceHandler(appContext = appContext)
+  private val notificationsHandler: NotificationsHandler = NotificationsHandler(appContext = appContext)
 
   private val debugHandler: DebugHandler = DebugHandler(
     appContext = appContext,
@@ -171,6 +246,8 @@ class NodeRuntime(context: Context) {
     canvas = canvas,
     cameraHandler = cameraHandler,
     locationHandler = locationHandler,
+    deviceHandler = deviceHandler,
+    notificationsHandler = notificationsHandler,
     screenHandler = screenHandler,
     smsHandler = smsHandlerImpl,
     aiHandler = ai,
@@ -180,6 +257,11 @@ class NodeRuntime(context: Context) {
     isForeground = { _isForeground.value },
     cameraEnabled = { cameraEnabled.value },
     locationEnabled = { locationMode.value != LocationMode.Off },
+    smsAvailable = { sms.canSendSms() },
+    debugBuild = { BuildConfig.DEBUG },
+    refreshNodeCanvasCapability = { false },
+    onCanvasA2uiPush = { _canvasA2uiHydrated.value = true },
+    onCanvasA2uiReset = { _canvasA2uiHydrated.value = false },
   )
 
   private lateinit var gatewayEventHandler: GatewayEventHandler
@@ -224,10 +306,28 @@ class NodeRuntime(context: Context) {
   val isForeground: StateFlow<Boolean> = _isForeground.asStateFlow()
 
   private var lastAutoA2uiUrl: String? = null
+  private var httpControllerConnected = false
+  private var httpControllerStatusText: String = "Offline"
   private var operatorConnected = false
   private var nodeConnected = false
   private var operatorStatusText: String = "Offline"
   private var nodeStatusText: String = "Offline"
+
+  private val _controllerProbeStatus = MutableStateFlow("NOT VERIFIED")
+  val controllerProbeStatus: StateFlow<String> = _controllerProbeStatus.asStateFlow()
+
+  private val _controllerProbeOk = MutableStateFlow(false)
+  val controllerProbeOk: StateFlow<Boolean> = _controllerProbeOk.asStateFlow()
+
+  private val _controllerProbing = MutableStateFlow(false)
+  val controllerProbing: StateFlow<Boolean> = _controllerProbing.asStateFlow()
+
+  private val controllerHttpClient: OkHttpClient by lazy {
+    OkHttpClient.Builder()
+      .connectTimeout(6, TimeUnit.SECONDS)
+      .readTimeout(6, TimeUnit.SECONDS)
+      .build()
+  }
 
   private val operatorSession =
     GatewaySession(
@@ -247,6 +347,10 @@ class NodeRuntime(context: Context) {
       },
       onDisconnected = { message ->
         operatorConnected = false
+        if (httpControllerConnected) {
+          updateStatus()
+          return@GatewaySession
+        }
         operatorStatusText = message
         _serverName.value = null
         _remoteAddress.value = null
@@ -254,7 +358,6 @@ class NodeRuntime(context: Context) {
         if (!isCanonicalMainSessionKey(_mainSessionKey.value)) {
           _mainSessionKey.value = "main"
         }
-        val mainKey = resolveMainSessionKey()
         micCapture.onGatewayConnectionChanged(false)
         chat.onDisconnected(message)
         updateStatus()
@@ -277,6 +380,10 @@ class NodeRuntime(context: Context) {
       },
       onDisconnected = { message ->
         nodeConnected = false
+        if (httpControllerConnected) {
+          updateStatus()
+          return@GatewaySession
+        }
         nodeStatusText = message
         updateStatus()
         showLocalCanvasOnDisconnect()
@@ -296,6 +403,8 @@ class NodeRuntime(context: Context) {
       session = operatorSession,
       json = json,
       supportsChatSubscribe = false,
+      httpControllerBaseUrlProvider = { if (httpControllerConnected) _remoteAddress.value else null },
+      httpBearerTokenProvider = { prefs.loadGatewayToken() },
     )
 
   private val micCapture: MicCaptureManager by lazy {
@@ -328,9 +437,10 @@ class NodeRuntime(context: Context) {
   }
 
   private fun updateStatus() {
-    _isConnected.value = operatorConnected
+    _isConnected.value = httpControllerConnected || operatorConnected
     _statusText.value =
       when {
+        httpControllerConnected -> httpControllerStatusText
         operatorConnected -> "Connected"
         !operatorConnected && nodeConnected -> "Connected (operator offline)"
         operatorStatusText.isNotBlank() && operatorStatusText != "Offline" -> operatorStatusText
@@ -355,18 +465,28 @@ class NodeRuntime(context: Context) {
   }
 
   private fun refreshConnectionFacetStatus() {
-    _operatorConnectionStatusText.value = if (operatorConnected) "Connected" else operatorStatusText
-    _nodeConnectionStatusText.value = if (nodeConnected) "Connected" else nodeStatusText
+    _operatorConnectionStatusText.value =
+      when {
+        httpControllerConnected -> httpControllerStatusText
+        operatorConnected -> "Connected"
+        else -> operatorStatusText
+      }
+    _nodeConnectionStatusText.value =
+      when {
+        httpControllerConnected -> "HTTPS Controller Linked"
+        nodeConnected -> "Connected"
+        else -> nodeStatusText
+      }
 
     val identity = identityStore.loadOrCreate()
     val opToken = deviceAuthStore.loadToken(identity.deviceId, "operator")
     val nodeToken = deviceAuthStore.loadToken(identity.deviceId, "node")
     val paired = !opToken.isNullOrBlank() || !nodeToken.isNullOrBlank()
-    _devicePairingStatusText.value = if (paired) "Paired" else "Not paired"
+    _devicePairingStatusText.value = if (paired || httpControllerConnected) "Paired" else "Not paired"
 
     _browserAuthStatusText.value =
       when {
-        operatorConnected -> "Authorized"
+        httpControllerConnected || operatorConnected -> "Authorized"
         isLikelyPairingOrAuthIssue(operatorStatusText) -> "Session pairing needed"
         else -> "Waiting"
       }
@@ -469,6 +589,28 @@ class NodeRuntime(context: Context) {
       }
     }
 
+    scope.launch(Dispatchers.IO) {
+      // Auto-load locally staged runtime controller endpoint (strictly outside Git) and verify HTTPS health
+      val cfgFile = File(appContext.getExternalFilesDir(null), "controller-endpoint.json")
+      if (cfgFile.isFile) {
+        try {
+          val obj = JSONObject(cfgFile.readText())
+          val stagedHost = obj.optString("host", "").trim()
+          val stagedPort = obj.optInt("port", 443)
+          val stagedTls = obj.optBoolean("tls", true)
+          if (stagedHost.isNotBlank() && stagedPort in 1..65535) {
+            prefs.setManualEnabled(true)
+            prefs.setManualHost(stagedHost)
+            prefs.setManualPort(stagedPort)
+            prefs.setManualTls(stagedTls)
+            didAutoConnect = true
+            probeAndConnectHttpController(stagedHost, stagedPort, stagedTls)
+          }
+        } catch (_: Throwable) {
+        }
+      }
+    }
+
     scope.launch(Dispatchers.Default) {
       gateways.collect { list ->
         if (list.isNotEmpty()) {
@@ -480,12 +622,17 @@ class NodeRuntime(context: Context) {
         }
 
         if (didAutoConnect) return@collect
-        if (_isConnected.value) return@collect
+        if (_isConnected.value || httpControllerConnected) return@collect
 
         if (manualEnabled.value) {
           val host = manualHost.value.trim()
           val port = manualPort.value
           if (host.isNotEmpty() && port in 1..65535) {
+            if (RemoteEndpointValidator.isLikelyHttpRestController(host, port, manualTls.value)) {
+              didAutoConnect = true
+              probeAndConnectHttpController(host, port, manualTls.value)
+              return@collect
+            }
             // Security: autoconnect only to previously trusted gateways (stored TLS pin).
             if (!manualTls.value) return@collect
             val stableId = GatewayEndpoint.manual(host = host, port = port).stableId
@@ -665,6 +812,77 @@ class NodeRuntime(context: Context) {
       )
   }
 
+  fun probeAndConnectHttpController(host: String, port: Int, tls: Boolean) {
+    val cleanHost = host.trim()
+    val baseUrl = RemoteEndpointValidator.buildControllerBaseUrl(cleanHost, port, tls)
+    val check = RemoteEndpointValidator.validate(baseUrl, allowLoopbackCleartext = BuildConfig.ALLOW_LOOPBACK_CLEARTEXT)
+    if (!check.valid || check.normalizedUrl.isNullOrBlank()) {
+      httpControllerConnected = false
+      _controllerProbeOk.value = false
+      _controllerProbing.value = false
+      val err = "BLOCKED: ${check.errorReason}"
+      _controllerProbeStatus.value = err
+      httpControllerStatusText = err
+      operatorStatusText = err
+      updateStatus()
+      return
+    }
+
+    // Stop any legacy WebSocket / upgrade loop so FastAPI REST controllers never return 403
+    connectedEndpoint = null
+    _pendingGatewayTrust.value = null
+    operatorSession.disconnect()
+    nodeSession.disconnect()
+
+    _controllerProbing.value = true
+    _controllerProbeStatus.value = "PROBING ${check.transportKind.uppercase()}..."
+    if (!httpControllerConnected) {
+      operatorStatusText = "Connecting…"
+      updateStatus()
+    }
+
+    scope.launch(Dispatchers.IO) {
+      val result =
+        try {
+          val req = Request.Builder().url("${check.normalizedUrl}/health").get().build()
+          controllerHttpClient.newCall(req).execute().use { resp ->
+            val body = resp.body.string()
+            if (!resp.isSuccessful) {
+              Triple(false, "HTTP ${resp.code} (${resp.message})", "")
+            } else {
+              val obj = JSONObject(body)
+              val status = obj.optString("status", "unknown")
+              val role = obj.optString("role", "controller")
+              val release = obj.optString("release", "")
+              val msg = "ONLINE // HTTP 200 | role=$role | $release"
+              Triple(status == "ok", msg, release.ifBlank { role })
+            }
+          }
+        } catch (t: Throwable) {
+          Triple(false, "UNREACHABLE: ${t.javaClass.simpleName}", "")
+        }
+
+      _controllerProbing.value = false
+      _controllerProbeOk.value = result.first
+      _controllerProbeStatus.value = result.second
+      if (result.first) {
+        httpControllerConnected = true
+        httpControllerStatusText = "Controller Online"
+        operatorStatusText = "Controller Online"
+        nodeStatusText = "HTTPS Controller Linked"
+        _serverName.value = result.third.ifBlank { "controller" }
+        _remoteAddress.value = check.normalizedUrl
+        chat.onHttpControllerHealthChanged(true)
+      } else {
+        httpControllerConnected = false
+        httpControllerStatusText = result.second
+        operatorStatusText = result.second
+        chat.onHttpControllerHealthChanged(false)
+      }
+      updateStatus()
+    }
+  }
+
   fun connectManual() {
     val host = manualHost.value.trim()
     val port = manualPort.value
@@ -672,14 +890,32 @@ class NodeRuntime(context: Context) {
       _statusText.value = "Failed: invalid manual host/port"
       return
     }
+    if (RemoteEndpointValidator.isLikelyHttpRestController(host, port, manualTls.value)) {
+      probeAndConnectHttpController(host, port, manualTls.value)
+      return
+    }
+    httpControllerConnected = false
     connect(GatewayEndpoint.manual(host = host, port = port))
   }
 
   fun disconnect() {
+    httpControllerConnected = false
+    httpControllerStatusText = "Offline"
+    operatorConnected = false
+    nodeConnected = false
+    operatorStatusText = "Offline"
+    nodeStatusText = "Offline"
+    _controllerProbeOk.value = false
+    _controllerProbing.value = false
+    _controllerProbeStatus.value = "DISCONNECTED"
+    _serverName.value = null
+    _remoteAddress.value = null
     connectedEndpoint = null
     _pendingGatewayTrust.value = null
+    chat.onHttpControllerHealthChanged(false)
     operatorSession.disconnect()
     nodeSession.disconnect()
+    updateStatus()
   }
 
   fun handleCanvasA2UIActionFromWebView(payloadJson: String) {

@@ -71,4 +71,4 @@ jobs:
           sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
       - name: Build Android (debug)
         working-directory: apps/android
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+        run: ./gradlew --no-daemon :app:testStandardRemoteDebugUnitTest :app:testRootedEdgeDebugUnitTest :app:assembleStandardRemoteDebug :app:assembleRootedEdgeDebug :app:lintStandardRemoteDebug :app:lintRootedEdgeDebug

@@ -200,7 +200,7 @@ fun VoiceTabScreen(viewModel: MainViewModel) {
     Surface(
       modifier = Modifier.fillMaxWidth(),
       shape = RoundedCornerShape(20.dp),
-      color = Color.White,
+      color = com.solomonprime.android.ui.SolomonPrimeTokens.SlateGlass,
       border = BorderStroke(1.dp, mobileBorder),
     ) {
       Column(

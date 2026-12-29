@@ -1,13 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<network-security-config>
-  <!-- Release default: keep cleartext off unless explicitly allowlisted. -->
-  <base-config cleartextTrafficPermitted="false" />
-
-  <!-- Allow HTTP only for known local/tailnet hostnames. -->
+<!-- Release-hardened Network Security Config (API 24+ compatible):
+     - Enforces HTTPS globally (zero insecure cleartext HTTP for Tailscale .ts.net or public hosts).
+     - Trusts system + user-installed local CA for Mode B LAN mTLS fallback (TLS 1.2 on API 24).
+     - Permits cleartext ONLY on local loopback (127.0.0.1 / localhost) for USB adb-reverse dev tunnels. -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+  <base-config cleartextTrafficPermitted="false">
+    <trust-anchors>
+      <certificates src="system" />
+      <!-- Intentional: Mode B LAN mTLS enrollment trusts user-installed private homelab CA (TLS 1.2 on API 24+). -->
+      <certificates src="user" tools:ignore="AcceptsUserCertificates" />
+    </trust-anchors>
+  </base-config>
   <domain-config cleartextTrafficPermitted="true">
-    <domain includeSubdomains="true">solomonprime.local</domain>
-  </domain-config>
-  <domain-config cleartextTrafficPermitted="true">
-    <domain includeSubdomains="true">ts.net</domain>
+    <domain includeSubdomains="false">127.0.0.1</domain>
+    <domain includeSubdomains="false">localhost</domain>
   </domain-config>
 </network-security-config>

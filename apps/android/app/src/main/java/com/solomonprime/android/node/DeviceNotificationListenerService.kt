@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
@@ -166,7 +167,7 @@ class DeviceNotificationListenerService : NotificationListenerService() {
       text = body,
       subText = subText,
       category = notification.category?.trim()?.ifEmpty { null },
-      channelId = notification.channelId?.trim()?.ifEmpty { null },
+      channelId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) notification.channelId?.trim()?.ifEmpty { null } else null,
       postTimeMs = postTime,
       isOngoing = isOngoing,
       isClearable = isClearable,
@@ -181,6 +182,10 @@ class DeviceNotificationListenerService : NotificationListenerService() {
     }
 
     fun isAccessEnabled(context: Context): Boolean {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
+        val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()
+        return enabled.split(':').any { ComponentName.unflattenFromString(it) == serviceComponent(context) }
+      }
       val manager = context.getSystemService(NotificationManager::class.java) ?: return false
       return manager.isNotificationListenerAccessGranted(serviceComponent(context))
     }
@@ -190,9 +195,6 @@ class DeviceNotificationListenerService : NotificationListenerService() {
     }
 
     fun requestServiceRebind(context: Context) {
-      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
-        return
-      }
       runCatching {
         NotificationListenerService.requestRebind(serviceComponent(context))
       }

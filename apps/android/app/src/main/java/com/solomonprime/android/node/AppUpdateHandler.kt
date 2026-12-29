@@ -114,8 +114,10 @@ class AppUpdateHandler(
       val notifManager = appContext.getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
 
       // Create notification channel (required for Android 8+)
-      val channel = android.app.NotificationChannel(channelId, "App Updates", android.app.NotificationManager.IMPORTANCE_LOW)
-      notifManager.createNotificationChannel(channel)
+      if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        val channel = android.app.NotificationChannel(channelId, "App Updates", android.app.NotificationManager.IMPORTANCE_LOW)
+        notifManager.createNotificationChannel(channel)
+      }
 
       // PendingIntent to open the app when notification is tapped
       val launchIntent = Intent(appContext, MainActivity::class.java).apply {
@@ -133,7 +135,7 @@ class AppUpdateHandler(
 
           // Show initial progress notification
           fun buildProgressNotif(progress: Int, max: Int, text: String): android.app.Notification {
-            return android.app.Notification.Builder(appContext, channelId)
+            return androidx.core.app.NotificationCompat.Builder(appContext, channelId)
               .setSmallIcon(android.R.drawable.stat_sys_download)
               .setContentTitle("SolomonPrime Update")
               .setContentText(text)
@@ -153,7 +155,7 @@ class AppUpdateHandler(
           val response = client.newCall(request).execute()
           if (!response.isSuccessful) {
             notifManager.cancel(notifId)
-            notifManager.notify(notifId, android.app.Notification.Builder(appContext, channelId)
+            notifManager.notify(notifId, androidx.core.app.NotificationCompat.Builder(appContext, channelId)
               .setSmallIcon(android.R.drawable.stat_notify_error)
               .setContentTitle("Update Failed")
               
@@ -210,7 +212,7 @@ class AppUpdateHandler(
             notifManager.cancel(notifId)
             notifManager.notify(
               notifId,
-              android.app.Notification.Builder(appContext, channelId)
+              androidx.core.app.NotificationCompat.Builder(appContext, channelId)
                 .setSmallIcon(android.R.drawable.stat_notify_error)
                 .setContentTitle("Update Failed")
                 .setContentIntent(launchPi)
@@ -226,7 +228,7 @@ class AppUpdateHandler(
             android.util.Log.e("solomonprime", "app.update: invalid APK (bad magic: ${magic.first}, ${magic.second})")
             file.delete()
             notifManager.cancel(notifId)
-            notifManager.notify(notifId, android.app.Notification.Builder(appContext, channelId)
+            notifManager.notify(notifId, androidx.core.app.NotificationCompat.Builder(appContext, channelId)
               .setSmallIcon(android.R.drawable.stat_notify_error)
               .setContentTitle("Update Failed")
               
@@ -241,7 +243,7 @@ class AppUpdateHandler(
           notifManager.cancel(notifId)
           notifManager.notify(
             notifId,
-            android.app.Notification.Builder(appContext, channelId)
+            androidx.core.app.NotificationCompat.Builder(appContext, channelId)
               .setSmallIcon(android.R.drawable.stat_sys_download_done)
               .setContentTitle("Installing Update...")
               .setContentIntent(launchPi)
@@ -271,7 +273,7 @@ class AppUpdateHandler(
         } catch (err: Throwable) {
           android.util.Log.e("solomonprime", "app.update: async error", err)
           notifManager.cancel(notifId)
-          notifManager.notify(notifId, android.app.Notification.Builder(appContext, channelId)
+          notifManager.notify(notifId, androidx.core.app.NotificationCompat.Builder(appContext, channelId)
             .setSmallIcon(android.R.drawable.stat_notify_error)
             .setContentTitle("Update Failed")
             

@@ -8,7 +8,8 @@ enum class VoiceWakeMode(val rawValue: String) {
 
   companion object {
     fun fromRawValue(raw: String?): VoiceWakeMode {
-      return entries.firstOrNull { it.rawValue == raw?.trim()?.lowercase() } ?: Foreground
+      // Strictly opt-in: default OFF so SpeechRecognizer never auto-loops the mic on launch.
+      return entries.firstOrNull { it.rawValue == raw?.trim()?.lowercase() } ?: Off
     }
   }
 }

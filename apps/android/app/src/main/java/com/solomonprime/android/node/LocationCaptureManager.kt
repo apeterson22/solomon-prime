@@ -7,8 +7,11 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
-import java.time.Instant
-import java.time.format.DateTimeFormatter
+import androidx.core.location.LocationManagerCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -37,7 +40,10 @@ class LocationCaptureManager(private val context: Context) {
       val location =
         cached ?: requestCurrent(manager, desiredProviders, timeoutMs)
 
-      val timestamp = DateTimeFormatter.ISO_INSTANT.format(Instant.ofEpochMilli(location.time))
+      val timestamp =
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+          timeZone = TimeZone.getTimeZone("UTC")
+        }.format(Date(location.time)).replace(Regex("\\.000Z$"), "Z")
       val source = location.provider
       val altitudeMeters = if (location.hasAltitude()) location.altitude else null
       val speedMps = if (location.hasSpeed()) location.speed.toDouble() else null
@@ -104,7 +110,7 @@ class LocationCaptureManager(private val context: Context) {
       suspendCancellableCoroutine { cont ->
         val signal = CancellationSignal()
         cont.invokeOnCancellation { signal.cancel() }
-        manager.getCurrentLocation(resolved, signal, context.mainExecutor) { location ->
+        LocationManagerCompat.getCurrentLocation(manager, resolved, signal, ContextCompat.getMainExecutor(context)) { location ->
           if (location != null) {
             cont.resume(location)
           } else {

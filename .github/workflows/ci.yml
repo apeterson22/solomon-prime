@@ -780,9 +780,9 @@ jobs:
       matrix:
         include:
           - task: test
-            command: ./gradlew --no-daemon :app:testDebugUnitTest
+            command: ./gradlew --no-daemon :app:testStandardRemoteDebugUnitTest :app:testRootedEdgeDebugUnitTest
           - task: build
-            command: ./gradlew --no-daemon :app:assembleDebug
+            command: ./gradlew --no-daemon :app:assembleStandardRemoteDebug :app:assembleRootedEdgeDebug :app:lintStandardRemoteDebug :app:lintRootedEdgeDebug
     steps:
       - name: Checkout
         uses: actions/checkout@v4

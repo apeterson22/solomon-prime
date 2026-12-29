@@ -359,6 +359,7 @@ class CameraCaptureManager(private val context: Context) {
       .build()
   }
 
+  @androidx.annotation.OptIn(androidx.camera.camera2.interop.ExperimentalCamera2Interop::class)
   private fun cameraDeviceInfoOrNull(info: CameraInfo): CameraDeviceInfo? {
     val cameraId = cameraIdOrNull(info) ?: return null
     val lensFacing =
@@ -389,6 +390,7 @@ class CameraCaptureManager(private val context: Context) {
     )
   }
 
+  @androidx.annotation.OptIn(androidx.camera.camera2.interop.ExperimentalCamera2Interop::class)
   private fun cameraIdOrNull(info: CameraInfo): String? =
     runCatching { Camera2CameraInfo.from(info).cameraId }.getOrNull()
 }

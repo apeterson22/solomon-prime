@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7.0+ (API 24+) Network Security Config:
+     - Enforces HTTPS/mTLS globally (cleartextTrafficPermitted="false")
+     - Trusts system CAs plus user-installed local CA (in addition to runtime CA loading from app files)
+     - Allows loopback-only cleartext (127.0.0.1 / localhost) strictly for USB adb-reverse tunneling. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

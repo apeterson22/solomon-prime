@@ -3,13 +3,16 @@ package com.solomonprime.android.chat
 import com.solomonprime.android.gateway.GatewaySession
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -17,13 +20,33 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 
 class ChatController(
   private val scope: CoroutineScope,
   private val session: GatewaySession,
   private val json: Json,
   private val supportsChatSubscribe: Boolean,
+  private val httpControllerBaseUrlProvider: () -> String? = { null },
+  private val httpBearerTokenProvider: () -> String? = { null },
 ) {
+  private val httpChatClient: OkHttpClient by lazy {
+    OkHttpClient.Builder()
+      .connectTimeout(15, TimeUnit.SECONDS)
+      .readTimeout(120, TimeUnit.SECONDS)
+      .writeTimeout(30, TimeUnit.SECONDS)
+      .build()
+  }
+
+  fun onHttpControllerHealthChanged(healthy: Boolean) {
+    _healthOk.value = healthy
+    if (healthy) {
+      _errorText.value = null
+    }
+  }
   private val _sessionKey = MutableStateFlow("main")
   val sessionKey: StateFlow<String> = _sessionKey.asStateFlow()
 
@@ -161,6 +184,28 @@ class ChatController(
     pendingToolCallsById.clear()
     publishPendingToolCalls()
 
+    val httpBase = httpControllerBaseUrlProvider()?.trim()?.trimEnd('/')
+    if (!httpBase.isNullOrBlank()) {
+      scope.launch {
+        try {
+          val replyText = sendViaHttpController(httpBase, text)
+          _messages.value =
+            _messages.value +
+              ChatMessage(
+                id = UUID.randomUUID().toString(),
+                role = "assistant",
+                content = listOf(ChatMessageContent(type = "text", text = replyText)),
+                timestampMs = System.currentTimeMillis(),
+              )
+        } catch (err: Throwable) {
+          _errorText.value = err.message ?: "SolomonPrime HTTP chat failed"
+        } finally {
+          clearPendingRun(runId)
+        }
+      }
+      return
+    }
+
     scope.launch {
       try {
         val params =
@@ -250,6 +295,13 @@ class ChatController(
   }
 
   private suspend fun bootstrap(forceHealth: Boolean) {
+    val httpBase = httpControllerBaseUrlProvider()?.trim()?.trimEnd('/')
+    if (!httpBase.isNullOrBlank()) {
+      _errorText.value = null
+      _healthOk.value = true
+      _sessionId.value = _sessionKey.value
+      return
+    }
     _errorText.value = null
     _healthOk.value = false
     clearPendingRuns()
@@ -274,6 +326,66 @@ class ChatController(
       fetchSessions(limit = 50)
     } catch (err: Throwable) {
       _errorText.value = err.message
+    }
+  }
+
+  private suspend fun sendViaHttpController(baseUrl: String, userText: String): String =
+    withContext(Dispatchers.IO) {
+      val historyItems =
+        _messages.value.takeLast(12).mapNotNull { msg ->
+          val contentStr = msg.content.mapNotNull { it.text }.joinToString("\n").trim()
+          if (contentStr.isNotEmpty() && (msg.role == "user" || msg.role == "assistant")) {
+            buildJsonObject {
+              put("role", JsonPrimitive(msg.role))
+              put("content", JsonPrimitive(contentStr))
+            }
+          } else {
+            null
+          }
+        }.ifEmpty {
+          listOf(
+            buildJsonObject {
+              put("role", JsonPrimitive("user"))
+              put("content", JsonPrimitive(userText))
+            },
+          )
+        }
+      val payload =
+        buildJsonObject {
+          put("model", JsonPrimitive("solomonprime-local"))
+          put("stream", JsonPrimitive(false))
+          put("messages", JsonArray(historyItems))
+        }
+      val body = payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+      val reqBuilder = Request.Builder().url("$baseUrl/v1/chat/completions").post(body)
+      val token = httpBearerTokenProvider()?.trim().orEmpty()
+      if (token.isNotEmpty()) {
+        reqBuilder.header("Authorization", "Bearer $token")
+      }
+      httpChatClient.newCall(reqBuilder.build()).execute().use { resp ->
+        val raw = resp.body.string()
+        if (!resp.isSuccessful) {
+          throw IllegalStateException("HTTP ${resp.code}: ${raw.take(200).ifBlank { resp.message }}")
+        }
+        parseOpenAiCompletionReply(raw)
+      }
+    }
+
+  companion object {
+    private val replyJson = Json { ignoreUnknownKeys = true }
+
+    fun parseOpenAiCompletionReply(rawJson: String): String {
+      val root = replyJson.parseToJsonElement(rawJson) as? JsonObject ?: return "SolomonPrime returned an empty response."
+      val choices = root["choices"] as? JsonArray
+      if (choices != null && choices.isNotEmpty()) {
+        val first = choices[0] as? JsonObject
+        val msg = first?.get("message") as? JsonObject
+        val content = (msg?.get("content") as? JsonPrimitive)?.content?.trim().orEmpty()
+        if (content.isNotEmpty()) return content
+      }
+      val direct = (root["reply"] as? JsonPrimitive)?.content?.trim().orEmpty()
+        .ifBlank { (root["content"] as? JsonPrimitive)?.content?.trim().orEmpty() }
+      return direct.ifBlank { "SolomonPrime returned an empty response." }
     }
   }
 

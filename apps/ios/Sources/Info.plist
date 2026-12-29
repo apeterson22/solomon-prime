@@ -42,8 +42,14 @@
 	<array>
 		<string>_solomonprime-gw._tcp</string>
 	</array>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>SolomonPrime scans nearby Bluetooth Low Energy devices and inspects standard GATT services locally on-device.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>SolomonPrime can capture photos or short video clips when requested via the gateway.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>SolomonPrime optionally matches nearby Bluetooth device names against local on-device Contacts without uploading contact data.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>SolomonPrime reads local motion and magnetometer telemetry for the Tricorder sensor deck.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>SolomonPrime discovers and connects to your SolomonPrime gateway on the local network.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

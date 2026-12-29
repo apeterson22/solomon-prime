@@ -225,9 +225,9 @@ private fun SecondaryActionButton(
     shape = RoundedCornerShape(14.dp),
     colors =
       ButtonDefaults.buttonColors(
-        containerColor = Color.White,
+        containerColor = com.solomonprime.android.ui.SolomonPrimeTokens.SlateGlass,
         contentColor = mobileTextSecondary,
-        disabledContainerColor = Color.White,
+        disabledContainerColor = com.solomonprime.android.ui.SolomonPrimeTokens.Obsidian,
         disabledContentColor = mobileTextTertiary,
       ),
     border = BorderStroke(1.dp, mobileBorderStrong),
@@ -317,7 +317,7 @@ private fun AttachmentChip(fileName: String, onRemove: () -> Unit) {
       Surface(
         onClick = onRemove,
         shape = RoundedCornerShape(999.dp),
-        color = Color.White,
+        color = com.solomonprime.android.ui.SolomonPrimeTokens.SlateGlass,
         border = BorderStroke(1.dp, mobileBorderStrong),
       ) {
         Text(
