@@ -2,6 +2,12 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { ActionModalController, executeJsonActionRequest } from "./action-modal.ts";
+import { formatCoordinatorReadiness } from "./coordinator-handoff-panel.ts";
+import {
+  CriticallyDampedSpring,
+  resolveFalcorProfile,
+  resolveStagePixelRatio,
+} from "./falcor-gods-eye-stage.ts";
 import { isFalcorStageRegistered } from "./falcor-stage-slot.ts";
 import { computeTopologyLayout } from "./fleet-topology-graph.ts";
 import { KioskDisplayController } from "./kiosk-controller.ts";
@@ -216,5 +222,58 @@ describe("RF Spectrum, T.E.D. Gauges, Fleet Topology & OLED Kiosk Controller", (
     expect(vars.get("--sp-oled-shift-x")).toBe("0px");
     expect(vars.get("--sp-oled-shift-y")).toBe("0px");
     reduced.dispose();
+  });
+});
+
+describe("Falcor God's Eye Stage Physics & Coordinator Handoff HUD", () => {
+  it("converges critically damped spring monotonically with zero overshoot and caps DPR <= 2", () => {
+    const spring = new CriticallyDampedSpring(0, 14);
+    let prev = 0;
+    for (let i = 0; i < 60; i++) {
+      const next = spring.step(1.0, 0.016);
+      expect(next).toBeGreaterThanOrEqual(prev - 1e-6);
+      expect(next).toBeLessThanOrEqual(1.0001); // Zero elastic overshoot
+      prev = next;
+    }
+    expect(spring.value).toBeGreaterThan(0.99);
+
+    expect(resolveStagePixelRatio(3.5)).toBe(2);
+    expect(resolveStagePixelRatio(1.5)).toBe(1.5);
+    expect(resolveStagePixelRatio(0)).toBe(1);
+    expect(resolveStagePixelRatio(undefined)).toBe(1);
+
+    expect(resolveFalcorProfile("barge_in").ringSpeedRadPerSec).toBeGreaterThan(
+      resolveFalcorProfile("idle").ringSpeedRadPerSec,
+    );
+    expect(resolveFalcorProfile("degraded_loop").plasmaArcIntensity).toBe(0);
+  });
+
+  it("formats coordinator readiness accurately and enforces token-only styling in coordinator panel", () => {
+    const label = formatCoordinatorReadiness({
+      mode: "SHADOW",
+      authorityOwner: "external-lead",
+      readyForTransfer: false,
+      gatesPassed: 5,
+      gatesTotal: 7,
+      missingGates: ["T01_signed_in_chat", "reverse_transfer_rehearsed"],
+      leases: [],
+      providers: {
+        localReady: true,
+        localModels: ["qwen2.5-coder:14b"],
+        freeCloudHealthyCount: 15,
+        freeCloudSample: ["openrouter/free"],
+        degradedModels: [],
+        paidDispatchEnabled: false,
+      },
+    });
+    expect(label).toBe("5/7 GATES (71%)");
+
+    const panelSrc = readFileSync(
+      resolve(UI_ROOT, "src/ui/hud/coordinator-handoff-panel.ts"),
+      "utf8",
+    );
+    expect(panelSrc).toContain("PAID FALLBACK:");
+    expect(panelSrc).toContain("var(--sp-cyan)");
+    expect(panelSrc).not.toMatch(/#[0-9a-fA-F]{6}/); // Zero raw hex colors in panel markup
   });
 });
