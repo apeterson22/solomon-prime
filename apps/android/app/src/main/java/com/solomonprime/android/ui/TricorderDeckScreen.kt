@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.solomonprime.android.BuildConfig
 import com.solomonprime.android.edge.AllowlistedRootAction
 import com.solomonprime.android.edge.RootedEdgeController
+import com.solomonprime.android.tricorder.AcousticSonarMatrixEngine
 import com.solomonprime.android.tricorder.BleRingGattClient
 import com.solomonprime.android.tricorder.BleRingGattState
 import com.solomonprime.android.tricorder.BleMetadataAndContactMapper
@@ -59,6 +60,10 @@ import com.solomonprime.android.tricorder.DeviceTagDraft
 import com.solomonprime.android.tricorder.EmSpectrumSnapshot
 import com.solomonprime.android.tricorder.FoldablePosture
 import com.solomonprime.android.tricorder.ManualReferenceStore
+import com.solomonprime.android.tricorder.SonarBand
+import com.solomonprime.android.tricorder.SonarPingFrame
+import com.solomonprime.android.tricorder.Spatial4DControllerClient
+import com.solomonprime.android.tricorder.Spatial4DSceneSnapshot
 import com.solomonprime.android.tricorder.TricorderLiveTelemetry
 import com.solomonprime.android.tricorder.TricorderSensorController
 import com.solomonprime.android.tricorder.WifiThrottleState
@@ -439,6 +444,12 @@ private fun SpatialSurveyPanel(
   var calibrationMessage by remember { mutableStateOf("") }
   var timeFraction by remember { mutableFloatStateOf(1.0f) }
   var sonicBusy by remember { mutableStateOf(false) }
+  var autoSonarSweep by remember { mutableStateOf(false) }
+  var sonarVisionEnabled by remember { mutableStateOf(true) }
+  var sonarBand by remember { mutableStateOf(SonarBand.NEAR_ULTRASONIC) }
+  var lastSonarFrame by remember { mutableStateOf<SonarPingFrame?>(null) }
+  var sonarBaselineBins by remember { mutableStateOf<List<Float>?>(null) }
+  var brainScene4D by remember { mutableStateOf<Spatial4DSceneSnapshot?>(null) }
   var roomCounter by remember { mutableIntStateOf(1) }
   val wfState = wireframeStore?.state?.collectAsState()?.value
   val brainState = deviceKnowledgeBrain?.state?.collectAsState()?.value
@@ -447,14 +458,80 @@ private fun SpatialSurveyPanel(
     wireframeStore?.setDepthCapability(WireframeStructureEngine.probeDepthHardware(context))
   }
 
-  val visibleWalls = remember(wfState?.walls, timeFraction) {
+  // Pull live fused 4D House Scene (walls, reconstructed 3D objects, motion tracks, compute cluster) on Map open
+  LaunchedEffect(controllerBaseUrl, controllerBearerToken) {
+    if (!controllerBaseUrl.isNullOrBlank()) {
+      brainScene4D = Spatial4DControllerClient.fetchScene4D(controllerBaseUrl, controllerBearerToken)
+    }
+  }
+
+  // Continuous Dark Knight multi-phone Sonar Matrix sweep loop (1.8s cadence when AUTO SWEEP is toggled ON)
+  LaunchedEffect(autoSonarSweep, sonarBand, controllerBaseUrl, controllerBearerToken) {
+    while (autoSonarSweep) {
+      val az = telemetry.azimuthDeg?.toDouble() ?: 0.0
+      val frame = AcousticSonarMatrixEngine.runFmcwSonarPing(
+        context = context,
+        band = sonarBand,
+        originX = 0.0,
+        originY = 0.0,
+        azimuthDeg = az,
+        sourceNode = localActorName,
+        previousBaseline = sonarBaselineBins,
+      )
+      lastSonarFrame = frame
+      if (frame.ok && frame.rangeBins.isNotEmpty()) {
+        sonarBaselineBins = AcousticSonarMatrixEngine.updateStaticBaseline(sonarBaselineBins, frame.rangeBins)
+      }
+      if (frame.mappedWall != null) {
+        wireframeStore?.addWalls(listOf(frame.mappedWall), frame.message, connectedPeers.size)
+        Spatial4DControllerClient.upsertWallAndFuse(
+          wall = frame.mappedWall,
+          controllerBaseUrl = controllerBaseUrl,
+          bearerToken = controllerBearerToken,
+          gpsLat = telemetry.gpsLatitude,
+          gpsLon = telemetry.gpsLongitude,
+        )
+      } else {
+        wireframeStore?.addWalls(emptyList(), frame.message, connectedPeers.size)
+      }
+      val topWifiRssi = telemetry.emSpectrum.wifiObservations.maxByOrNull { it.rssiDbm }?.rssiDbm?.toDouble()
+      Spatial4DControllerClient.ingestLiveSignal(
+        controllerBaseUrl = controllerBaseUrl,
+        bearerToken = controllerBearerToken,
+        nodeId = localActorName,
+        zone = "House",
+        targetKey = "sonar-matrix-${sonarBand.shortTag}",
+        rssiDbm = topWifiRssi,
+        emfUt = telemetry.emSpectrum.emfMagnitudeUt.toDouble().takeIf { it > 0.0 },
+        acousticDb = frame.peakAcousticDb,
+        vibrationG = telemetry.vibrationSpikeG.toDouble(),
+        xMeters = 0.0,
+        yMeters = 0.0,
+        zMeters = telemetry.relativeAltitudeMeters?.toDouble() ?: 1.0,
+      )
+      if (!controllerBaseUrl.isNullOrBlank()) {
+        brainScene4D = Spatial4DControllerClient.fetchScene4D(controllerBaseUrl, controllerBearerToken)
+      }
+      if (!frame.ok && frame.message.contains("permission", ignoreCase = true)) {
+        autoSonarSweep = false
+        break
+      }
+      delay(1800)
+    }
+  }
+
+  val localWalls = remember(wfState?.walls, timeFraction) {
     wireframeStore?.wallsAtTimeFraction(timeFraction).orEmpty()
+  }
+  val visibleWalls = remember(localWalls, brainScene4D?.walls) {
+    val remoteWalls = brainScene4D?.walls.orEmpty()
+    (localWalls + remoteWalls).distinctBy { it.id }
   }
 
   HudDeckCard {
-    Text("3D / 4D WIREFRAME PROPERTY MAP", style = SolomonPrimeTokens.SectionHeadingStyle, color = SolomonPrimeTokens.Cyan)
+    Text("3D / 4D SONAR MATRIX & WIREFRAME MAP", style = SolomonPrimeTokens.SectionHeadingStyle, color = SolomonPrimeTokens.Cyan)
     Text(
-      "Wi-Fi: $wifiCount  |  BLE: $bleCount  |  Mesh: ${connectedPeers.size}  |  Walls: ${visibleWalls.size}  |  Anchors: ${savedAnchors.size}/3",
+      "Wi-Fi: $wifiCount  |  BLE: $bleCount  |  Mesh: ${connectedPeers.size}  |  Walls: ${visibleWalls.size}  |  Obj: ${brainScene4D?.objects?.size ?: 0}",
       style = SolomonPrimeTokens.TabularReadoutStyle,
       color = SolomonPrimeTokens.TextPrimary,
     )
@@ -465,6 +542,13 @@ private fun SpatialSurveyPanel(
         color = if (cap.hasDepthLidar) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.SteelBlue,
       )
     }
+    brainScene4D?.takeIf { it.ok }?.let { sc ->
+      Text(
+        "4D BRAIN: ${sc.objects.size} obj · ${sc.motionTracks.size} motion · ${sc.computeNodeCount} nodes · GPU:${sc.wallFusionAssignedNode.ifBlank { "local" }}",
+        style = mobileCaption2,
+        color = SolomonPrimeTokens.StatusMint,
+      )
+    }
     Spacer(modifier = Modifier.height(6.dp))
     SpatialSurvey3DMapCanvas(
       telemetry = telemetry,
@@ -472,6 +556,11 @@ private fun SpatialSurveyPanel(
       connectedPeers = connectedPeers,
       wireframeWalls = visibleWalls,
       syncedBrainDevices = brainState?.records.orEmpty(),
+      reconstructedObjects = brainScene4D?.objects.orEmpty(),
+      controllerMotionTracks = brainScene4D?.motionTracks.orEmpty(),
+      sonarFrame = lastSonarFrame,
+      sonarVisionEnabled = sonarVisionEnabled,
+      onToggleSonarVision = { sonarVisionEnabled = !sonarVisionEnabled },
       timeFraction = timeFraction,
       onTimeFractionChange = { timeFraction = it },
     )
@@ -487,19 +576,98 @@ private fun SpatialSurveyPanel(
             sonicBusy = true
             scope.launch {
               val az = telemetry.azimuthDeg?.toDouble() ?: 0.0
-              val res = WireframeStructureEngine.runSonicEchoWallPing(
+              val frame = AcousticSonarMatrixEngine.runFmcwSonarPing(
                 context = context,
+                band = sonarBand,
                 originX = 0.0,
                 originY = 0.0,
                 azimuthDeg = az,
                 sourceNode = localActorName,
+                previousBaseline = sonarBaselineBins,
               )
-              if (res.ok && res.wall != null) {
-                wireframeStore.addWalls(listOf(res.wall), res.message, connectedPeers.size)
+              lastSonarFrame = frame
+              if (frame.ok && frame.rangeBins.isNotEmpty()) {
+                sonarBaselineBins = AcousticSonarMatrixEngine.updateStaticBaseline(sonarBaselineBins, frame.rangeBins)
+              }
+              if (frame.mappedWall != null) {
+                wireframeStore.addWalls(listOf(frame.mappedWall), frame.message, connectedPeers.size)
+                Spatial4DControllerClient.upsertWallAndFuse(
+                  wall = frame.mappedWall,
+                  controllerBaseUrl = controllerBaseUrl,
+                  bearerToken = controllerBearerToken,
+                  gpsLat = telemetry.gpsLatitude,
+                  gpsLon = telemetry.gpsLongitude,
+                )
               } else {
-                wireframeStore.addWalls(emptyList(), res.message, connectedPeers.size)
+                wireframeStore.addWalls(emptyList(), frame.message, connectedPeers.size)
+              }
+              val topWifiRssi = telemetry.emSpectrum.wifiObservations.maxByOrNull { it.rssiDbm }?.rssiDbm?.toDouble()
+              Spatial4DControllerClient.ingestLiveSignal(
+                controllerBaseUrl = controllerBaseUrl,
+                bearerToken = controllerBearerToken,
+                nodeId = localActorName,
+                zone = "House",
+                targetKey = "sonar-matrix-${sonarBand.shortTag}",
+                rssiDbm = topWifiRssi,
+                emfUt = telemetry.emSpectrum.emfMagnitudeUt.toDouble().takeIf { it > 0.0 },
+                acousticDb = frame.peakAcousticDb,
+                vibrationG = telemetry.vibrationSpikeG.toDouble(),
+                xMeters = 0.0,
+                yMeters = 0.0,
+                zMeters = telemetry.relativeAltitudeMeters?.toDouble() ?: 1.0,
+              )
+              if (!controllerBaseUrl.isNullOrBlank()) {
+                brainScene4D = Spatial4DControllerClient.fetchScene4D(controllerBaseUrl, controllerBearerToken)
               }
               sonicBusy = false
+            }
+          },
+          shape = SHARP_SHAPE,
+          color = SolomonPrimeTokens.CyanSoft,
+          border = BorderStroke(1.dp, SolomonPrimeTokens.Cyan),
+        ) {
+          Text(
+            if (sonicBusy) "PINGING..." else "SONAR PING",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            style = mobileCaption2,
+            color = SolomonPrimeTokens.Cyan,
+          )
+        }
+        Surface(
+          modifier = Modifier.clickable { autoSonarSweep = !autoSonarSweep },
+          shape = SHARP_SHAPE,
+          color = if (autoSonarSweep) SolomonPrimeTokens.StatusErrorSoft else SolomonPrimeTokens.StatusMintSoft,
+          border = BorderStroke(1.dp, if (autoSonarSweep) SolomonPrimeTokens.StatusError else SolomonPrimeTokens.StatusMint),
+        ) {
+          Text(
+            if (autoSonarSweep) "STOP SWEEP" else "AUTO SWEEP",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            style = mobileCaption2,
+            color = if (autoSonarSweep) SolomonPrimeTokens.StatusError else SolomonPrimeTokens.StatusMint,
+          )
+        }
+        Surface(
+          modifier = Modifier.clickable {
+            sonarBand = if (sonarBand == SonarBand.NEAR_ULTRASONIC) SonarBand.HIGH_AUDIBLE else SonarBand.NEAR_ULTRASONIC
+            sonarBaselineBins = null
+          },
+          shape = SHARP_SHAPE,
+          color = SolomonPrimeTokens.Obsidian,
+          border = BorderStroke(1.dp, SolomonPrimeTokens.SteelHairline),
+        ) {
+          Text(
+            "BAND: ${sonarBand.shortTag}",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            style = mobileCaption2,
+            color = SolomonPrimeTokens.Cyan,
+          )
+        }
+        Surface(
+          modifier = Modifier.clickable {
+            scope.launch {
+              val fetched = Spatial4DControllerClient.fetchScene4D(controllerBaseUrl, controllerBearerToken)
+              brainScene4D = fetched
+              wireframeStore.addWalls(emptyList(), fetched.statusMessage, connectedPeers.size)
             }
           },
           shape = SHARP_SHAPE,
@@ -507,7 +675,7 @@ private fun SpatialSurveyPanel(
           border = BorderStroke(1.dp, SolomonPrimeTokens.StatusMint),
         ) {
           Text(
-            if (sonicBusy) "PINGING..." else "SONIC WALL",
+            "PULL 4D BRAIN",
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             style = mobileCaption2,
             color = SolomonPrimeTokens.StatusMint,
