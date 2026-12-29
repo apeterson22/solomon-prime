@@ -338,7 +338,7 @@ describe("mention helpers", () => {
   });
 
   it("normalizes zero-width characters", () => {
-    expect(normalizeMentionText("open\u200bclaw")).toBe("solomonprime");
+    expect(normalizeMentionText("solomon\u200bprime")).toBe("solomonprime");
   });
 
   it("matches patterns case-insensitively", () => {
