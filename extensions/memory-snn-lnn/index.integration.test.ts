@@ -31,7 +31,10 @@ async function post(path: string, body: Record<string, unknown>) {
   return res.json();
 }
 
-describe("SNN-LNN Model Service Integration", () => {
+const serviceAvailable =
+  process.env.SOLOMONPRIME_LIVE_SNN_TESTS === "1" ? await isServiceUp() : false;
+
+describe.skipIf(!serviceAvailable)("SNN-LNN Model Service Integration", () => {
   beforeAll(async () => {
     const up = await isServiceUp();
     if (!up) {
@@ -43,20 +46,7 @@ describe("SNN-LNN Model Service Integration", () => {
     }
   });
 
-  const describeIf = (condition: () => Promise<boolean>) => (name: string, fn: () => void) => {
-    describe(name, () => {
-      it("checking service availability", async () => {
-        const up = await condition();
-        if (!up) {
-          console.warn("  Skipping: service not available");
-          return;
-        }
-      });
-      fn();
-    });
-  };
-
-  const serviceUp = describeIf(isServiceUp);
+  const serviceUp = (name: string, fn: () => void) => describe(name, fn);
 
   serviceUp("health endpoint", () => {
     it("should return healthy status", async () => {
