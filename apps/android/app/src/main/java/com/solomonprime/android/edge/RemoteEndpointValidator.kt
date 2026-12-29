@@ -55,6 +55,13 @@ object RemoteEndpointValidator {
           transportKind = "debug_loopback_adb_reverse",
         )
       }
+      if (allowLoopbackCleartext && isPrivateLanHost(host)) {
+        return EndpointValidationResult(
+          valid = true,
+          normalizedUrl = trimmed,
+          transportKind = "debug_private_lan_http",
+        )
+      }
       return EndpointValidationResult(
         valid = false,
         errorReason = "Cleartext HTTP is rejected in release mode. Use Tailscale Serve HTTPS (https://<host>.ts.net) or LAN HTTPS/mTLS.",
@@ -65,6 +72,22 @@ object RemoteEndpointValidator {
       valid = false,
       errorReason = "Unsupported URI scheme '$scheme'. Only https:// is permitted.",
     )
+  }
+
+  /**
+   * Matches RFC1918 private LAN IPv4 addresses or local homelab domains (.home.arpa / .local).
+   * Strictly gated behind debug-mode cleartext opt-in; never permits public cleartext HTTP.
+   */
+  fun isPrivateLanHost(host: String): Boolean {
+    val h = host.trim().lowercase()
+    if (h.endsWith(".home.arpa") || h.endsWith(".local")) return true
+    val parts = h.split('.')
+    if (parts.size != 4) return false
+    val octets = parts.map { it.toIntOrNull() ?: return false }
+    if (octets.any { it !in 0..255 }) return false
+    return octets[0] == 10 ||
+      (octets[0] == 192 && octets[1] == 168) ||
+      (octets[0] == 172 && octets[1] in 16..31)
   }
 
   /**

@@ -107,6 +107,18 @@ class TricorderAndEdgePolicyTest {
 
     val clearLoopbackDebug = RemoteEndpointValidator.validate("http://127.0.0.1:8765", allowLoopbackCleartext = true)
     assertTrue(clearLoopbackDebug.valid)
+
+    // Private RFC1918 LAN HTTP allowed ONLY in debug homelab builds; strictly rejected in release builds
+    val lanHttpRelease = RemoteEndpointValidator.validate("http://192.168.50.10:8765", allowLoopbackCleartext = false)
+    assertFalse(lanHttpRelease.valid)
+
+    val lanHttpDebug = RemoteEndpointValidator.validate("http://192.168.50.10:8765", allowLoopbackCleartext = true)
+    assertTrue(lanHttpDebug.valid)
+    assertEquals("debug_private_lan_http", lanHttpDebug.transportKind)
+
+    // Public cleartext HTTP rejected even in debug mode
+    val publicHttpDebug = RemoteEndpointValidator.validate("http://example.org:8765", allowLoopbackCleartext = true)
+    assertFalse(publicHttpDebug.valid)
   }
 
   @Test
