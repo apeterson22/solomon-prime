@@ -1,5 +1,11 @@
 package com.solomonprime.android.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -45,10 +51,13 @@ import androidx.compose.ui.unit.dp
 import com.solomonprime.android.tricorder.BluetoothMeshPeerInfo
 import com.solomonprime.android.tricorder.CameraBearingObservation
 import com.solomonprime.android.tricorder.GeoCoordinateMath
+import com.solomonprime.android.tricorder.LiveMotionTrack4D
 import com.solomonprime.android.tricorder.LocalPositionResult
 import com.solomonprime.android.tricorder.ManualReference
 import com.solomonprime.android.tricorder.MappedDeviceKnowledgeRecord
 import com.solomonprime.android.tricorder.MultiModalTriangulationEngine
+import com.solomonprime.android.tricorder.Reconstructed3DObject
+import com.solomonprime.android.tricorder.SonarPingFrame
 import com.solomonprime.android.tricorder.TricorderLiveTelemetry
 import com.solomonprime.android.tricorder.WallProvenance
 import com.solomonprime.android.tricorder.WireframeWallSegment
@@ -290,6 +299,11 @@ fun SpatialSurvey3DMapCanvas(
   modifier: Modifier = Modifier,
   wireframeWalls: List<WireframeWallSegment> = emptyList(),
   syncedBrainDevices: List<MappedDeviceKnowledgeRecord> = emptyList(),
+  reconstructedObjects: List<Reconstructed3DObject> = emptyList(),
+  controllerMotionTracks: List<LiveMotionTrack4D> = emptyList(),
+  sonarFrame: SonarPingFrame? = null,
+  sonarVisionEnabled: Boolean = true,
+  onToggleSonarVision: () -> Unit = {},
   timeFraction: Float = 1.0f,
   onTimeFractionChange: (Float) -> Unit = {},
 ) {
@@ -306,6 +320,18 @@ fun SpatialSurvey3DMapCanvas(
   var showRf by remember { mutableStateOf(true) }
   var selectedInspection by remember { mutableStateOf<String?>(null) }
   var selectedId by remember { mutableStateOf<String?>(null) }
+
+  // Smooth Dark Knight volumetric sonar wavefront pulse (0..1) when Sonar Vision is active
+  val infiniteTransition = rememberInfiniteTransition(label = "sonar-pulse")
+  val sonarPulseProgress by infiniteTransition.animateFloat(
+    initialValue = 0f,
+    targetValue = 1f,
+    animationSpec = infiniteRepeatable(
+      animation = tween(durationMillis = 2600, easing = LinearEasing),
+      repeatMode = RepeatMode.Restart,
+    ),
+    label = "sonar-wavefront",
+  )
 
   // Compute honest multi-modal triangulation if >= 2 anchored phone bearings exist
   val bearingObs = buildList {
@@ -431,13 +457,14 @@ fun SpatialSurvey3DMapCanvas(
       }
     }
 
-    // Scale & Layer Filter Chips (Room / House / Property GPS + Walls / RF toggles)
+    // Scale & Layer Filter Chips (Room / House / Property GPS + Sonar Vision / Walls / RF toggles)
     FlowRow(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.spacedBy(6.dp),
       verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
       MapControlChip("SCALE: $scaleLabel") { scaleMode = (scaleMode + 1) % 3 }
+      MapControlChip(if (sonarVisionEnabled) "SONAR: ON" else "SONAR: OFF") { onToggleSonarVision() }
       MapControlChip(if (showWalls) "WALLS: ON (${wireframeWalls.size})" else "WALLS: OFF") { showWalls = !showWalls }
       MapControlChip(if (showRf) "RF RING: ON" else "RF RING: OFF") { showRf = !showRf }
     }
@@ -550,11 +577,15 @@ fun SpatialSurvey3DMapCanvas(
             val midB = proj((w.x1Meters + w.x2Meters) / 2.0, (w.y1Meters + w.y2Meters) / 2.0, w.baseZMeters)
             val midT = proj((w.x1Meters + w.x2Meters) / 2.0, (w.y1Meters + w.y2Meters) / 2.0, w.baseZMeters + w.heightZMeters)
             val isSel = selectedId == w.id
-            val baseColor = if (isSel) SolomonPrimeTokens.Cyan else Color(w.provenance.accentHex)
+            val baseColor = when {
+              isSel -> SolomonPrimeTokens.Cyan
+              sonarVisionEnabled -> SolomonPrimeTokens.Cyan
+              else -> Color(w.provenance.accentHex)
+            }
             val alpha = (0.45f + w.confidence * 0.5f).coerceIn(0.45f, 0.98f)
             val dashed = if (w.provenance == WallProvenance.WIFI_ATTENUATION) PathEffect.dashPathEffect(floatArrayOf(7f, 5f)) else null
 
-            // Translucent wireframe wall face
+            // Translucent wireframe wall face (intensified cyan glow in Dark Knight Sonar Vision mode)
             val face = Path().apply {
               moveTo(b1.sx, b1.sy)
               lineTo(b2.sx, b2.sy)
@@ -562,10 +593,16 @@ fun SpatialSurvey3DMapCanvas(
               lineTo(t1.sx, t1.sy)
               close()
             }
-            drawPath(face, color = baseColor.copy(alpha = if (isSel) 0.24f else 0.11f))
+            drawPath(face, color = baseColor.copy(alpha = if (isSel) 0.28f else if (sonarVisionEnabled) 0.16f else 0.11f))
+
+            // Outer sonar halo pass when Sonar Vision is enabled
+            if (sonarVisionEnabled) {
+              drawLine(SolomonPrimeTokens.Cyan.copy(alpha = 0.24f), Offset(b1.sx, b1.sy), Offset(b2.sx, b2.sy), strokeWidth = 5.5f)
+              drawLine(SolomonPrimeTokens.Cyan.copy(alpha = 0.20f), Offset(t1.sx, t1.sy), Offset(t2.sx, t2.sy), strokeWidth = 4.5f)
+            }
 
             // Floor edge, ceiling roofline, corner studs, and center wireframe rib
-            val strokeW = if (isSel) 2.8f else 1.8f
+            val strokeW = if (isSel) 2.8f else if (sonarVisionEnabled) 2.1f else 1.8f
             drawLine(baseColor.copy(alpha = alpha), Offset(b1.sx, b1.sy), Offset(b2.sx, b2.sy), strokeWidth = strokeW, pathEffect = dashed)
             drawLine(baseColor.copy(alpha = alpha * 0.9f), Offset(t1.sx, t1.sy), Offset(t2.sx, t2.sy), strokeWidth = strokeW, pathEffect = dashed)
             drawLine(baseColor.copy(alpha = alpha * 0.85f), Offset(b1.sx, b1.sy), Offset(t1.sx, t1.sy), strokeWidth = 1.4f, pathEffect = dashed)
@@ -578,6 +615,135 @@ fun SpatialSurvey3DMapCanvas(
                 w.id,
                 hitCenter,
                 "${w.label} [${w.provenance.shortTag} · ${(w.confidence * 100).toInt()}%] · ${w.zone} · ${w.detailNote}",
+              ),
+            )
+          }
+        }
+
+        // 2C. Expanding Volumetric Sonar Pulse Rings from THIS PHONE + Anchored Mesh Peers (Dark Knight Sonar Vision)
+        if (sonarVisionEnabled) {
+          val pulseRadius = maxCoordExtent * sonarPulseProgress.toDouble()
+          val pulseAlpha = ((1f - sonarPulseProgress) * 0.65f).coerceIn(0f, 0.65f)
+          val emitters = buildList {
+            add(0.0 to 0.0)
+            savedAnchors.drop(1).take(connectedPeers.size).forEach { a -> add(a.xMeters to a.yMeters) }
+          }
+          for ((ex, ey) in emitters) {
+            val pulsePath = Path()
+            for (s in 0..36) {
+              val ang = (2.0 * PI * s) / 36
+              val p = proj(ex + pulseRadius * sin(ang), ey + pulseRadius * cos(ang), 0.15)
+              if (s == 0) pulsePath.moveTo(p.sx, p.sy) else pulsePath.lineTo(p.sx, p.sy)
+            }
+            drawPath(pulsePath, color = SolomonPrimeTokens.Cyan.copy(alpha = pulseAlpha), style = Stroke(2.0f))
+          }
+
+          // Render real sonar echo arcs along phone compass azimuth when an actual ping returned echoes
+          val frame = sonarFrame
+          val az = telemetry.azimuthDeg?.toDouble()
+          if (frame != null && frame.ok && frame.echoes.isNotEmpty() && az != null) {
+            val rad = az * (PI / 180.0)
+            for (pk in frame.echoes) {
+              val ex = sin(rad) * pk.distanceMeters
+              val ey = cos(rad) * pk.distanceMeters
+              val pFloor = proj(ex, ey, 0.0)
+              val pMid = proj(ex, ey, 1.3)
+              drawLine(SolomonPrimeTokens.StatusMint.copy(alpha = 0.85f), Offset(pFloor.sx, pFloor.sy), Offset(pMid.sx, pMid.sy), 2.2f)
+              drawCircle(SolomonPrimeTokens.Cyan.copy(alpha = 0.85f), radius = (5f + pk.normalizedAmplitude * 6f), center = Offset(pMid.sx, pMid.sy), style = Stroke(1.8f))
+            }
+          }
+        }
+
+        // 2D. Reconstructed 3-D Wireframe Objects from SolomonPrime Distributed Knowledge Brain (/api/v1/spatial/scene4d)
+        for (obj in reconstructedObjects) {
+          val hw = (obj.widthMeters / 2.0).coerceIn(0.18, 2.5)
+          val hd = (obj.depthMeters / 2.0).coerceIn(0.18, 2.5)
+          val z0 = (obj.zMeters - obj.heightMeters / 2.0).coerceAtLeast(0.0)
+          val z1 = z0 + obj.heightMeters.coerceIn(0.25, 2.4)
+          val cornersB = listOf(
+            proj(obj.xMeters - hw, obj.yMeters - hd, z0),
+            proj(obj.xMeters + hw, obj.yMeters - hd, z0),
+            proj(obj.xMeters + hw, obj.yMeters + hd, z0),
+            proj(obj.xMeters - hw, obj.yMeters + hd, z0),
+          )
+          val cornersT = listOf(
+            proj(obj.xMeters - hw, obj.yMeters - hd, z1),
+            proj(obj.xMeters + hw, obj.yMeters - hd, z1),
+            proj(obj.xMeters + hw, obj.yMeters + hd, z1),
+            proj(obj.xMeters - hw, obj.yMeters + hd, z1),
+          )
+          val isSel = selectedId == "obj:${obj.objectId}"
+          val objColor = if (isSel) SolomonPrimeTokens.Cyan else SolomonPrimeTokens.StatusMint
+          val wStroke = if (isSel) 2.4f else 1.5f
+          for (i in 0 until 4) {
+            val j = (i + 1) % 4
+            drawLine(objColor.copy(alpha = 0.85f), Offset(cornersB[i].sx, cornersB[i].sy), Offset(cornersB[j].sx, cornersB[j].sy), wStroke)
+            drawLine(objColor.copy(alpha = 0.90f), Offset(cornersT[i].sx, cornersT[i].sy), Offset(cornersT[j].sx, cornersT[j].sy), wStroke)
+            drawLine(objColor.copy(alpha = 0.70f), Offset(cornersB[i].sx, cornersB[i].sy), Offset(cornersT[i].sx, cornersT[i].sy), 1.2f)
+          }
+          val centerPt = proj(obj.xMeters, obj.yMeters, (z0 + z1) / 2.0)
+          lastHitTargets.add(
+            Triple(
+              "obj:${obj.objectId}",
+              Offset(centerPt.sx, centerPt.sy),
+              String.format(
+                Locale.US,
+                "3D OBJECT: %s [%s] · %.1fx%.1fx%.1fm · conf=%d%% · zone=%s",
+                obj.label,
+                obj.category,
+                obj.widthMeters,
+                obj.depthMeters,
+                obj.heightMeters,
+                (obj.confidence * 100).toInt(),
+                obj.zone,
+              ),
+            ),
+          )
+        }
+
+        // 2E. Live Moving Target Indicator (MTI) Acoustic Targets & Controller 4D Motion Tracks
+        val mtiList = sonarFrame?.mtiTargets.orEmpty()
+        for (mt in mtiList) {
+          val p = proj(mt.xMeters, mt.yMeters, mt.zMeters)
+          val pos = Offset(p.sx, p.sy)
+          drawCircle(SolomonPrimeTokens.StatusWarn.copy(alpha = 0.30f), radius = 15f, center = pos)
+          drawCircle(SolomonPrimeTokens.StatusWarn, radius = 9f, center = pos, style = Stroke(2.2f))
+          drawCircle(SolomonPrimeTokens.StatusError, radius = 3.5f, center = pos)
+          lastHitTargets.add(
+            Triple(
+              mt.id,
+              pos,
+              String.format(Locale.US, "LIVE SONAR MTI MOTION @ %.2fm · az=%.0f° · Δ=%.2f", mt.distanceMeters, mt.azimuthDeg, mt.deltaEnergy),
+            ),
+          )
+        }
+        for (trk in controllerMotionTracks) {
+          val pts = trk.waypoints.map { wp -> proj(wp.xMeters, wp.yMeters, wp.zMeters) }
+          for (i in 0 until pts.size - 1) {
+            drawLine(
+              SolomonPrimeTokens.StatusError.copy(alpha = 0.90f),
+              Offset(pts[i].sx, pts[i].sy),
+              Offset(pts[i + 1].sx, pts[i + 1].sy),
+              strokeWidth = 2.6f,
+            )
+          }
+          val head = pts.lastOrNull()
+          if (head != null) {
+            val pos = Offset(head.sx, head.sy)
+            drawCircle(SolomonPrimeTokens.StatusError.copy(alpha = 0.28f), radius = 16f, center = pos)
+            drawCircle(SolomonPrimeTokens.StatusWarn, radius = 8f, center = pos, style = Stroke(2.0f))
+            lastHitTargets.add(
+              Triple(
+                "trk:${trk.trackId}",
+                pos,
+                String.format(
+                  Locale.US,
+                  "4D MOTION TRACK %s · %.2f m/s · %s · conf=%d%%",
+                  trk.trackId,
+                  trk.estimatedSpeedMps,
+                  trk.modalities.joinToString("+"),
+                  (trk.confidence * 100).toInt(),
+                ),
               ),
             )
           }
@@ -678,7 +844,7 @@ fun SpatialSurvey3DMapCanvas(
         color = if (freeOrbit) SolomonPrimeTokens.Cyan else SolomonPrimeTokens.TextSecondary,
       )
       Text(
-        text = "WALLS:${wireframeWalls.size} · PEERS:${connectedPeers.size} · RING:$perimeterCount",
+        text = "WALLS:${wireframeWalls.size} · OBJ:${reconstructedObjects.size} · MOT:${controllerMotionTracks.size + (sonarFrame?.mtiTargets?.size ?: 0)} · RING:$perimeterCount",
         modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
         style = SolomonPrimeTokens.TabularReadoutStyle,
         color = SolomonPrimeTokens.Cyan,
@@ -689,6 +855,65 @@ fun SpatialSurvey3DMapCanvas(
         style = mobileCaption2,
         color = if (triEstimate != null) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.StatusWarn,
       )
+    }
+
+    // Compact Live Sonar Range-Echo Oscilloscope Bar (0.5m - 8.0m matched-filter + MTI delta)
+    if (sonarVisionEnabled) {
+      val bins = sonarFrame?.rangeBins.orEmpty()
+      val mtiBins = sonarFrame?.mtiDeltaBins.orEmpty()
+      Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MAP_SHARP_SHAPE,
+        color = SolomonPrimeTokens.ObsidianPure,
+        border = BorderStroke(1.dp, SolomonPrimeTokens.SteelHairline),
+      ) {
+        if (bins.isEmpty()) {
+          Text(
+            text = "SONAR OSCILLOSCOPE STANDBY (0.5m–8.0m) · TAP SONAR PING OR AUTO SWEEP",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            style = mobileCaption2,
+            color = SolomonPrimeTokens.TextSecondary,
+          )
+        } else {
+          Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+              Text(
+                text = "FMCW ECHO [${sonarFrame?.band?.shortTag ?: "SONAR"}] · ${sonarFrame?.echoes?.size ?: 0} PEAK(S)",
+                style = mobileCaption2,
+                color = SolomonPrimeTokens.Cyan,
+              )
+              Text(
+                text = "0.5m ──── 4.2m ──── 8.0m",
+                style = mobileCaption2,
+                color = SolomonPrimeTokens.TextSecondary,
+              )
+            }
+            Canvas(modifier = Modifier.fillMaxWidth().height(34.dp)) {
+              val n = bins.size
+              if (n >= 2) {
+                val dx = size.width / (n - 1).toFloat()
+                val echoPath = Path()
+                bins.forEachIndexed { idx, v ->
+                  val px = idx * dx
+                  val py = size.height - (v.coerceIn(0f, 1f) * (size.height - 4f)) - 2f
+                  if (idx == 0) echoPath.moveTo(px, py) else echoPath.lineTo(px, py)
+                }
+                drawPath(echoPath, color = SolomonPrimeTokens.Cyan, style = Stroke(1.8f))
+
+                if (mtiBins.size == n) {
+                  val mtiPath = Path()
+                  mtiBins.forEachIndexed { idx, v ->
+                    val px = idx * dx
+                    val py = size.height - (v.coerceIn(0f, 1f) * (size.height - 4f)) - 2f
+                    if (idx == 0) mtiPath.moveTo(px, py) else mtiPath.lineTo(px, py)
+                  }
+                  drawPath(mtiPath, color = SolomonPrimeTokens.StatusWarn, style = Stroke(1.4f))
+                }
+              }
+            }
+          }
+        }
+      }
     }
 
     // Selected Wall / Node Tactical Inspector Readout (appears on tap!)
