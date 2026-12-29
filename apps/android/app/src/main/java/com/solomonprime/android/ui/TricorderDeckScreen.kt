@@ -454,6 +454,10 @@ private fun SpatialSurveyPanel(
         controllerBaseUrl = controllerBaseUrl,
         bearerToken = controllerBearerToken,
         onRequestTagNew = onRequestTagNew,
+        localLatitude = telemetry.gpsLatitude,
+        localLongitude = telemetry.gpsLongitude,
+        localAltitudeM = telemetry.gpsAltitudeMeters,
+        localAccuracyM = telemetry.gpsAccuracyMeters,
       )
     }
     WifiRttControls()

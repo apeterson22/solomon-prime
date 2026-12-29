@@ -16,6 +16,9 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
@@ -24,6 +27,8 @@ import android.media.ToneGenerator
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Bundle
+import android.os.Looper
 import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import androidx.core.content.ContextCompat
@@ -53,6 +58,11 @@ data class TricorderLiveTelemetry(
   val pressureHpa: Float? = null,
   val altitudeMeters: Float? = null,
   val relativeAltitudeMeters: Float? = null,
+  val gpsLatitude: Double? = null,
+  val gpsLongitude: Double? = null,
+  val gpsAltitudeMeters: Double? = null,
+  val gpsAccuracyMeters: Float? = null,
+  val gpsFixTimeMs: Long? = null,
   val ambientLux: Float? = null,
   val proximityCm: Float? = null,
   val heartRateBpm: Float? = null,
@@ -81,6 +91,7 @@ class TricorderSensorController(private val appContext: Context) : SensorEventLi
   private val wifiManager = appContext.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
   private val btManager = appContext.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
   private val irManager = appContext.getSystemService(Context.CONSUMER_IR_SERVICE) as? ConsumerIrManager
+  private val locationManager = appContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
 
   private val capabilities = DeviceHardwareCapabilities.probe(appContext)
   private val cameraProfiles = CameraAndAcousticAnalyzer.probeCameras(appContext)
@@ -128,6 +139,9 @@ class TricorderSensorController(private val appContext: Context) : SensorEventLi
       acousticPeakHz = cur.acousticPeakHz,
       acousticWavelengthM = cur.acousticWavelengthM,
       relativeAltitudeMeters = cur.relativeAltitudeMeters,
+      latitude = cur.gpsLatitude,
+      longitude = cur.gpsLongitude,
+      gpsAccuracyMeters = cur.gpsAccuracyMeters,
       emfUt = cur.emSpectrum.emfMagnitudeUt,
       batteryPct = cur.batteryPct,
     )
@@ -185,9 +199,58 @@ class TricorderSensorController(private val appContext: Context) : SensorEventLi
     }
   }
 
+  private val gpsListener = object : LocationListener {
+    override fun onLocationChanged(location: Location) {
+      applyLocationFix(location)
+    }
+
+    @Suppress("OVERRIDE_DEPRECATION")
+    @Deprecated("Required on API 24-28")
+    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+    override fun onProviderEnabled(provider: String) {}
+    override fun onProviderDisabled(provider: String) {}
+  }
+
+  private fun applyLocationFix(loc: Location) {
+    if (!GeoCoordinateMath.isValidCoordinate(loc.latitude, loc.longitude)) return
+    _telemetry.value = _telemetry.value.copy(
+      gpsLatitude = loc.latitude,
+      gpsLongitude = loc.longitude,
+      gpsAltitudeMeters = if (loc.hasAltitude()) loc.altitude else _telemetry.value.gpsAltitudeMeters,
+      gpsAccuracyMeters = if (loc.hasAccuracy()) loc.accuracy else null,
+      gpsFixTimeMs = loc.time.takeIf { it > 0L } ?: System.currentTimeMillis(),
+    )
+  }
+
+  @SuppressLint("MissingPermission")
+  private fun startGpsUpdatesIfPermitted() {
+    val lm = locationManager ?: return
+    val fine = hasPermission(Manifest.permission.ACCESS_FINE_LOCATION)
+    val coarse = hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
+    if (!fine && !coarse) return
+    runCatching {
+      val providers = listOfNotNull(
+        if (fine && lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) LocationManager.GPS_PROVIDER else null,
+        if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) LocationManager.NETWORK_PROVIDER else null,
+      )
+      var bestLast: Location? = null
+      for (p in providers) {
+        val last = runCatching { lm.getLastKnownLocation(p) }.getOrNull()
+        if (last != null && (bestLast == null || last.time > bestLast.time)) {
+          bestLast = last
+        }
+        runCatching {
+          lm.requestLocationUpdates(p, 10_000L, 2.0f, gpsListener, Looper.getMainLooper())
+        }
+      }
+      bestLast?.let { applyLocationFix(it) }
+    }
+  }
+
   fun start() {
     if (!running.compareAndSet(false, true)) return
     refreshBatterySnapshot()
+    startGpsUpdatesIfPermitted()
     initTts()
   }
 
@@ -253,6 +316,7 @@ class TricorderSensorController(private val appContext: Context) : SensorEventLi
 
   fun stop() {
     if (!running.compareAndSet(true, false)) return
+    runCatching { locationManager?.removeUpdates(gpsListener) }
     setSensorReadingsEnabled(false)
     if (wifiReceiverRegistered) {
       try {

@@ -33,8 +33,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.solomonprime.android.tricorder.DeviceKnowledgeBrainStore
 import com.solomonprime.android.tricorder.DeviceTagDraft
+import com.solomonprime.android.tricorder.GeoCoordinateMath
 import com.solomonprime.android.tricorder.KnowledgeSyncState
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 private val BRAIN_SHARP = RoundedCornerShape(SolomonPrimeTokens.CornerRadiusSharp)
 
@@ -45,6 +47,10 @@ fun DeviceKnowledgeBrainSummaryCard(
   controllerBaseUrl: String?,
   bearerToken: String?,
   onRequestTagNew: () -> Unit,
+  localLatitude: Double? = null,
+  localLongitude: Double? = null,
+  localAltitudeM: Double? = null,
+  localAccuracyM: Float? = null,
 ) {
   val state by store.state.collectAsState()
   val scope = rememberCoroutineScope()
@@ -77,6 +83,18 @@ fun DeviceKnowledgeBrainSummaryCard(
           style = SolomonPrimeTokens.TabularReadoutStyle,
           color = SolomonPrimeTokens.TextSecondary,
         )
+        val gpsLine =
+          if (GeoCoordinateMath.isValidCoordinate(localLatitude, localLongitude)) {
+            val acc = localAccuracyM?.let { String.format(Locale.US, " ±%.0fm", it) } ?: ""
+            String.format(Locale.US, "GPS: %.5f, %.5f%s", localLatitude, localLongitude, acc)
+          } else {
+            "GPS: INDOOR / NO FIX (LAN & BRAIN MAP SYNC READY)"
+          }
+        Text(
+          gpsLine,
+          style = mobileCaption2,
+          color = if (GeoCoordinateMath.isValidCoordinate(localLatitude, localLongitude)) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.SteelBlue,
+        )
       }
       Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Surface(
@@ -92,26 +110,34 @@ fun DeviceKnowledgeBrainSummaryCard(
             color = SolomonPrimeTokens.Cyan,
           )
         }
-        if (state.pendingCount > 0) {
-          Surface(
-            modifier = Modifier.clickable(enabled = !syncing) {
-              syncing = true
-              scope.launch {
-                store.syncPending(controllerBaseUrl, bearerToken)
-                syncing = false
-              }
-            },
-            shape = BRAIN_SHARP,
-            color = SolomonPrimeTokens.StatusMintSoft,
-            border = BorderStroke(1.dp, SolomonPrimeTokens.StatusMint),
-          ) {
-            Text(
-              if (syncing) "SYNCING..." else "SYNC (${state.pendingCount})",
-              modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-              style = mobileCaption2,
-              color = SolomonPrimeTokens.StatusMint,
-            )
-          }
+        Surface(
+          modifier = Modifier.clickable(enabled = !syncing) {
+            syncing = true
+            scope.launch {
+              store.syncNodeGpsAndPullMap(
+                nodeLabel = defaultActor,
+                nodeFingerprint = "node:$defaultActor",
+                locationLabel = if (GeoCoordinateMath.isValidCoordinate(localLatitude, localLongitude)) "GPS Field Node" else "Home/Barn Node",
+                latitude = localLatitude,
+                longitude = localLongitude,
+                altitudeMeters = localAltitudeM,
+                accuracyMeters = localAccuracyM,
+                controllerBaseUrl = controllerBaseUrl,
+                bearerToken = bearerToken,
+              )
+              syncing = false
+            }
+          },
+          shape = BRAIN_SHARP,
+          color = SolomonPrimeTokens.StatusMintSoft,
+          border = BorderStroke(1.dp, SolomonPrimeTokens.StatusMint),
+        ) {
+          Text(
+            if (syncing) "SYNCING..." else "SYNC MAP+GPS",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            style = mobileCaption2,
+            color = SolomonPrimeTokens.StatusMint,
+          )
         }
       }
     }
@@ -163,6 +189,40 @@ fun DeviceKnowledgeBrainSummaryCard(
             style = mobileCaption2,
             color = SolomonPrimeTokens.TextSecondary,
           )
+          if (GeoCoordinateMath.isValidCoordinate(rec.gpsLatitude, rec.gpsLongitude)) {
+            val geoText =
+              if (GeoCoordinateMath.isValidCoordinate(localLatitude, localLongitude)) {
+                val distM = GeoCoordinateMath.haversineDistanceMeters(
+                  localLatitude!!,
+                  localLongitude!!,
+                  rec.gpsLatitude!!,
+                  rec.gpsLongitude!!,
+                )
+                val brg = GeoCoordinateMath.initialBearingDegrees(
+                  localLatitude,
+                  localLongitude,
+                  rec.gpsLatitude,
+                  rec.gpsLongitude,
+                )
+                val dir = GeoCoordinateMath.cardinalDirection(brg)
+                String.format(
+                  Locale.US,
+                  "GPS %.5f, %.5f · %s %s (%.0f°)",
+                  rec.gpsLatitude,
+                  rec.gpsLongitude,
+                  GeoCoordinateMath.formatDistance(distM),
+                  dir,
+                  brg,
+                )
+              } else {
+                String.format(Locale.US, "GPS %.5f, %.5f", rec.gpsLatitude, rec.gpsLongitude)
+              }
+            Text(
+              geoText,
+              style = SolomonPrimeTokens.TabularReadoutStyle,
+              color = SolomonPrimeTokens.Cyan,
+            )
+          }
         }
       }
     } else {

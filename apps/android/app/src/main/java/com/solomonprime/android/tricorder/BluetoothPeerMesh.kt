@@ -51,6 +51,9 @@ data class PeerMeshTelemetryPacket(
   val rttDistanceMeters: Double? = null,
   val rttStdDevMeters: Double? = null,
   val relativeAltitudeMeters: Float? = null,
+  val latitude: Double? = null,
+  val longitude: Double? = null,
+  val gpsAccuracyMeters: Float? = null,
   val emfUt: Float = 0f,
   val batteryPct: Int = 0,
 )
