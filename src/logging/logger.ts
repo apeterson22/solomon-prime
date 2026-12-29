@@ -99,6 +99,20 @@ export function isFileLogLevelEnabled(level: LogLevel): boolean {
   return levelToMinLevel(level) <= levelToMinLevel(settings.level);
 }
 
+function toTslogMinLevel(level: LogLevel): number {
+  // tslog v4.11+ validates minLevel in 0..6 (0=silly, 1=trace, 2=debug, 3=info, 4=warn, 5=error, 6=fatal).
+  const map: Record<LogLevel, number> = {
+    trace: 1,
+    debug: 2,
+    info: 3,
+    warn: 4,
+    error: 5,
+    fatal: 6,
+    silent: 6,
+  };
+  return map[level];
+}
+
 function buildLogger(settings: ResolvedSettings): TsLogger<LogObj> {
   fs.mkdirSync(path.dirname(settings.file), { recursive: true });
   // Clean up stale rolling logs when using a dated log filename.
@@ -109,9 +123,12 @@ function buildLogger(settings: ResolvedSettings): TsLogger<LogObj> {
   let warnedAboutSizeCap = false;
   const logger = new TsLogger<LogObj>({
     name: "solomonprime",
-    minLevel: levelToMinLevel(settings.level),
+    minLevel: toTslogMinLevel(settings.level),
     type: "hidden", // no ansi formatting
   });
+  if (settings.level === "silent") {
+    logger.settings.minLevel = Number.POSITIVE_INFINITY;
+  }
 
   logger.attachTransport((logObj: LogObj) => {
     try {
@@ -190,24 +207,32 @@ export function getChildLogger(
   opts?: { level?: LogLevel },
 ): TsLogger<LogObj> {
   const base = getLogger();
-  const minLevel = opts?.level ? levelToMinLevel(opts.level) : undefined;
+  const effectiveLevel = opts?.level ?? resolveSettings().level;
+  const minLevel = toTslogMinLevel(effectiveLevel);
   const name = bindings ? JSON.stringify(bindings) : undefined;
-  return base.getSubLogger({
+  const sub = base.getSubLogger({
     name,
     minLevel,
     prefix: bindings ? [name ?? ""] : [],
   });
+  if (effectiveLevel === "silent") {
+    sub.settings.minLevel = Number.POSITIVE_INFINITY;
+  }
+  return sub;
 }
 
 // Baileys expects a pino-like logger shape. Provide a lightweight adapter.
 export function toPinoLikeLogger(logger: TsLogger<LogObj>, level: LogLevel): PinoLikeLogger {
-  const buildChild = (bindings?: Record<string, unknown>) =>
-    toPinoLikeLogger(
-      logger.getSubLogger({
-        name: bindings ? JSON.stringify(bindings) : undefined,
-      }),
-      level,
-    );
+  const buildChild = (bindings?: Record<string, unknown>) => {
+    const sub = logger.getSubLogger({
+      name: bindings ? JSON.stringify(bindings) : undefined,
+      minLevel: toTslogMinLevel(level),
+    });
+    if (level === "silent") {
+      sub.settings.minLevel = Number.POSITIVE_INFINITY;
+    }
+    return toPinoLikeLogger(sub, level);
+  };
 
   return {
     level,

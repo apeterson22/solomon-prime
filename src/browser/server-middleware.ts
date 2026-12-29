@@ -14,7 +14,13 @@ export function installBrowserCommonMiddleware(app: Express) {
       }
     });
     // Make the signal available to browser route handlers (best-effort).
-    (req as unknown as { signal?: AbortSignal }).signal = ctrl.signal;
+    // Node 24 / Express 5.3 define IncomingMessage.prototype.signal as a getter-only property,
+    // so override it via Object.defineProperty rather than direct assignment.
+    Object.defineProperty(req, "signal", {
+      value: ctrl.signal,
+      configurable: true,
+      writable: true,
+    });
     next();
   });
   app.use(express.json({ limit: "1mb" }));
