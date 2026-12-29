@@ -505,7 +505,6 @@ export async function extractArchive(params: {
         file: params.archivePath,
         cwd: params.destDir,
         strip,
-        gzip: params.tarGzip,
         preservePaths: false,
         strict: true,
         onReadEntry(entry) {
@@ -541,10 +540,14 @@ export async function extractArchive(params: {
             budget.addEntrySize(info.size);
           } catch (err) {
             const error = err instanceof Error ? err : new Error(String(err));
-            // Node's EventEmitter calls listeners with `this` bound to the
-            // emitter (tar.Unpack), which exposes Parser.abort().
-            const emitter = this as unknown as { abort?: (error: Error) => void };
-            emitter.abort?.(error);
+            // tar v7 binds `this` to the Unpack emitter exposing Parser.abort();
+            // tar v8 invokes onReadEntry without binding `this` and propagates thrown errors.
+            const emitter = this as unknown as { abort?: (error: Error) => void } | undefined;
+            if (typeof emitter?.abort === "function") {
+              emitter.abort(error);
+            } else {
+              throw error;
+            }
           }
         },
       }),
