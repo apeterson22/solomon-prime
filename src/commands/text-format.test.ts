@@ -7,7 +7,7 @@ describe("shortenText", () => {
   });
 
   it("truncates and appends ellipsis when over limit", () => {
-    expect(shortenText("solomonprime-status-output", 10)).toBe("solomonprime-…");
+    expect(shortenText("solomonprime-status-output", 14)).toBe("solomonprime-…");
   });
 
   it("counts multi-byte characters correctly", () => {
