@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -290,7 +292,12 @@ fun TricorderDeckScreen(
       }
 
       TricorderSubDeck.MAP -> {
-        Column(modifier = contentModifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val peerState = peerMesh?.state?.collectAsState()?.value
+        val refState = manualReferences?.state?.collectAsState()?.value
+        Column(
+          modifier = contentModifier.verticalScroll(rememberScrollState()),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
           SpatialSurveyPanel(
             wifiCount = telemetry.emSpectrum.wifiObservations.size,
             bleCount = telemetry.emSpectrum.bleObservations.size,
@@ -299,10 +306,12 @@ fun TricorderDeckScreen(
             bleActive = telemetry.bleScanEnabled,
             manualReferences = manualReferences,
             telemetry = telemetry,
+            savedAnchors = refState?.references.orEmpty().filterNotNull(),
+            connectedPeers = peerState?.connectedPeers.orEmpty(),
             onToggleSensors = { controller.setSensorReadingsEnabled(!telemetry.sensorReadingsEnabled) },
             onCalibrateAltitude = { controller.calibrateRelativeAltitude() },
           )
-          Box(modifier = Modifier.weight(1f)) {
+          Box(modifier = Modifier.fillMaxWidth().height(260.dp)) {
             RfSignalsListPanel(
               em = telemetry.emSpectrum,
               onConnectBleDevice = { address, label ->
@@ -362,33 +371,31 @@ private fun SpatialSurveyPanel(
   bleActive: Boolean,
   manualReferences: ManualReferenceStore?,
   telemetry: TricorderLiveTelemetry,
+  savedAnchors: List<com.solomonprime.android.tricorder.ManualReference>,
+  connectedPeers: List<com.solomonprime.android.tricorder.BluetoothMeshPeerInfo>,
   onToggleSensors: () -> Unit,
   onCalibrateAltitude: () -> Boolean,
 ) {
   var calibrationMessage by remember { mutableStateOf("") }
   HudDeckCard {
-    Text("SPATIAL SURVEY // NO POSITION FIX", style = SolomonPrimeTokens.SectionHeadingStyle, color = SolomonPrimeTokens.Cyan)
+    Text("3D SPATIAL SURVEY MAP", style = SolomonPrimeTokens.SectionHeadingStyle, color = SolomonPrimeTokens.Cyan)
     Text(
-      "Wi-Fi: $wifiCount  |  BLE: $bleCount  |  Positions unknown",
+      "Wi-Fi: $wifiCount  |  BLE: $bleCount  |  BT Peers: ${connectedPeers.size}  |  Anchors: ${savedAnchors.size}/3",
       style = SolomonPrimeTokens.TabularReadoutStyle,
       color = SolomonPrimeTokens.TextPrimary,
     )
+    Spacer(modifier = Modifier.height(6.dp))
+    SpatialSurvey3DMapCanvas(
+      telemetry = telemetry,
+      savedAnchors = savedAnchors,
+      connectedPeers = connectedPeers,
+    )
+    Spacer(modifier = Modifier.height(6.dp))
     Text(
-      "Signal strength alone cannot locate or identify devices, people, or animals. Calibrated ranging and anchors are required.",
+      "Outer dashed ring shows unlocated Wi-Fi/BLE signals by device type; calibrated 3D coordinates require anchors + RTT or peer camera bearings.",
       style = mobileCaption2,
       color = SolomonPrimeTokens.StatusWarn,
     )
-    Canvas(
-      modifier = Modifier.fillMaxWidth().height(54.dp).background(SolomonPrimeTokens.Obsidian, SHARP_SHAPE),
-    ) {
-      val radius = size.minDimension * 0.4f
-      for (fraction in listOf(0.35f, 0.7f, 1f)) {
-        drawCircle(SolomonPrimeTokens.SteelBlue, radius * fraction, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-      }
-      drawLine(SolomonPrimeTokens.Cyan, Offset(center.x - 6.dp.toPx(), center.y), Offset(center.x + 6.dp.toPx(), center.y))
-      drawLine(SolomonPrimeTokens.Cyan, Offset(center.x, center.y - 6.dp.toPx()), Offset(center.x, center.y + 6.dp.toPx()))
-    }
-    Text("CALIBRATION GRAPHIC · NO TARGETS PLOTTED", style = mobileCaption2, color = SolomonPrimeTokens.TextSecondary)
     if (manualReferences != null) {
       ManualReferenceControls(manualReferences)
     }
