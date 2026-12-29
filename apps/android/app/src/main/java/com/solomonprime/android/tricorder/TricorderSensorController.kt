@@ -40,10 +40,16 @@ import kotlin.math.sqrt
 
 data class TricorderLiveTelemetry(
   val capabilities: DeviceHardwareCapabilities = DeviceHardwareCapabilities(),
+  val cameraProfiles: List<CameraSensorProfile> = emptyList(),
+  val lastOpticalSample: OpticalFrameSample? = null,
+  val selectedCameraFacing: String = "REAR",
   val accelXyz: FloatArray = floatArrayOf(0f, 0f, 0f),
   val vibrationSpikeG: Float = 0f,
   val gyroXyz: FloatArray = floatArrayOf(0f, 0f, 0f),
   val magXyz: FloatArray = floatArrayOf(0f, 0f, 0f),
+  val azimuthDeg: Float? = null,
+  val pitchDeg: Float? = null,
+  val rollDeg: Float? = null,
   val pressureHpa: Float? = null,
   val altitudeMeters: Float? = null,
   val relativeAltitudeMeters: Float? = null,
@@ -56,6 +62,9 @@ data class TricorderLiveTelemetry(
   val batteryCharging: Boolean = false,
   val batteryOverTempAlert: Boolean = false,
   val ambientDbSpl: Float? = null,
+  val acousticPeakHz: Float? = null,
+  val acousticWavelengthM: Float? = null,
+  val acousticBandLevels: List<Float> = emptyList(),
   val ambientAudioEnabled: Boolean = false,
   val bleScanEnabled: Boolean = false,
   val sensorReadingsEnabled: Boolean = false,
@@ -74,8 +83,55 @@ class TricorderSensorController(private val appContext: Context) : SensorEventLi
   private val irManager = appContext.getSystemService(Context.CONSUMER_IR_SERVICE) as? ConsumerIrManager
 
   private val capabilities = DeviceHardwareCapabilities.probe(appContext)
-  private val _telemetry = MutableStateFlow(TricorderLiveTelemetry(capabilities = capabilities))
+  private val cameraProfiles = CameraAndAcousticAnalyzer.probeCameras(appContext)
+  private val _telemetry = MutableStateFlow(
+    TricorderLiveTelemetry(capabilities = capabilities, cameraProfiles = cameraProfiles),
+  )
   val telemetry: StateFlow<TricorderLiveTelemetry> = _telemetry.asStateFlow()
+
+  private val lastAccel = FloatArray(3)
+  private val lastMag = FloatArray(3)
+  private var hasAccelSample = false
+  private var hasMagSample = false
+
+  fun setSelectedCameraFacing(facing: String) {
+    val norm = if (facing.equals("FRONT", ignoreCase = true)) "FRONT" else "REAR"
+    _telemetry.value = _telemetry.value.copy(selectedCameraFacing = norm)
+  }
+
+  fun sampleCameraOpticalSpectrum(preferFront: Boolean, onDone: (OpticalFrameSample?) -> Unit = {}) {
+    setSelectedCameraFacing(if (preferFront) "FRONT" else "REAR")
+    CameraAndAcousticAnalyzer.captureSingleOpticalSample(appContext, preferFront) { sample ->
+      if (sample != null) {
+        _telemetry.value = _telemetry.value.copy(lastOpticalSample = sample)
+      }
+      onDone(sample)
+    }
+  }
+
+  fun emitAcousticCalibrationChirp(): Boolean = CameraAndAcousticAnalyzer.emitAcousticCalibrationChirp()
+
+  fun buildLocalMeshPacket(): PeerMeshTelemetryPacket {
+    val cur = _telemetry.value
+    val model = Build.MODEL?.takeIf { it.isNotBlank() } ?: "Android"
+    return PeerMeshTelemetryPacket(
+      nodeLabel = "${Build.MANUFACTURER.orEmpty()} $model".trim(),
+      model = model,
+      timestampMs = System.currentTimeMillis(),
+      azimuthDeg = cur.azimuthDeg,
+      pitchDeg = cur.pitchDeg,
+      rollDeg = cur.rollDeg,
+      cameraFacing = cur.selectedCameraFacing,
+      opticalWavelengthNm = cur.lastOpticalSample?.dominantWavelengthNm,
+      opticalLuma = cur.lastOpticalSample?.meanLuma,
+      acousticDbSpl = cur.ambientDbSpl,
+      acousticPeakHz = cur.acousticPeakHz,
+      acousticWavelengthM = cur.acousticWavelengthM,
+      relativeAltitudeMeters = cur.relativeAltitudeMeters,
+      emfUt = cur.emSpectrum.emfMagnitudeUt,
+      batteryPct = cur.batteryPct,
+    )
+  }
 
   private val running = AtomicBoolean(false)
   private val sensorsActive = AtomicBoolean(false)
@@ -142,6 +198,8 @@ class TricorderSensorController(private val appContext: Context) : SensorEventLi
       magHistory.clear()
       relativeAltitude.clear()
       pressureObservedAtMs = null
+      hasAccelSample = false
+      hasMagSample = false
       val cur = _telemetry.value
       _telemetry.value = cur.copy(
         sensorReadingsEnabled = false,
@@ -149,6 +207,9 @@ class TricorderSensorController(private val appContext: Context) : SensorEventLi
         vibrationSpikeG = 0f,
         gyroXyz = floatArrayOf(0f, 0f, 0f),
         magXyz = floatArrayOf(0f, 0f, 0f),
+        azimuthDeg = null,
+        pitchDeg = null,
+        rollDeg = null,
         pressureHpa = null,
         altitudeMeters = null,
         relativeAltitudeMeters = null,
@@ -443,8 +504,13 @@ class TricorderSensorController(private val appContext: Context) : SensorEventLi
           while (audioActive.get()) {
             val read = rec.read(buf, 0, buf.size)
             if (read > 0) {
-              val db = EmSpectrumEngine.computeAmbientDbSpl(buf.copyOf(read))
-              _telemetry.value = _telemetry.value.copy(ambientDbSpl = db)
+              val acoustic = CameraAndAcousticAnalyzer.analyzeAcousticPcm(buf.copyOf(read), rate)
+              _telemetry.value = _telemetry.value.copy(
+                ambientDbSpl = acoustic.dbSpl,
+                acousticPeakHz = acoustic.dominantFreqHz.takeIf { it > 0f },
+                acousticWavelengthM = acoustic.wavelengthMeters,
+                acousticBandLevels = acoustic.bandLevels,
+              )
             }
             Thread.sleep(250)
           }
@@ -458,7 +524,13 @@ class TricorderSensorController(private val appContext: Context) : SensorEventLi
             rec?.release()
           } catch (_: Throwable) {
           }
-          _telemetry.value = _telemetry.value.copy(ambientAudioEnabled = false, ambientDbSpl = null)
+          _telemetry.value = _telemetry.value.copy(
+            ambientAudioEnabled = false,
+            ambientDbSpl = null,
+            acousticPeakHz = null,
+            acousticWavelengthM = null,
+            acousticBandLevels = emptyList(),
+          )
         }
       }, "sp-tricorder-db").apply {
         isDaemon = true
@@ -469,7 +541,13 @@ class TricorderSensorController(private val appContext: Context) : SensorEventLi
       audioActive.set(false)
       audioThread?.interrupt()
       audioThread = null
-      _telemetry.value = _telemetry.value.copy(ambientAudioEnabled = false, ambientDbSpl = null)
+      _telemetry.value = _telemetry.value.copy(
+        ambientAudioEnabled = false,
+        ambientDbSpl = null,
+        acousticPeakHz = null,
+        acousticWavelengthM = null,
+        acousticBandLevels = emptyList(),
+      )
       return false
     }
   }
@@ -519,21 +597,33 @@ class TricorderSensorController(private val appContext: Context) : SensorEventLi
     val cur = _telemetry.value
     when (e.sensor.type) {
       Sensor.TYPE_ACCELEROMETER -> {
+        System.arraycopy(e.values, 0, lastAccel, 0, 3)
+        hasAccelSample = true
         val gMag = sqrt((e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]).toDouble())
         val deltaG = (abs(gMag - 9.80665) / 9.80665).toFloat()
+        val orient = computeOrientationDeg()
         _telemetry.value = cur.copy(
           accelXyz = e.values.copyOf(3),
           vibrationSpikeG = max(cur.vibrationSpikeG * 0.92f, deltaG),
+          azimuthDeg = orient?.first ?: cur.azimuthDeg,
+          pitchDeg = orient?.second ?: cur.pitchDeg,
+          rollDeg = orient?.third ?: cur.rollDeg,
         )
       }
       Sensor.TYPE_GYROSCOPE -> _telemetry.value = cur.copy(gyroXyz = e.values.copyOf(3))
       Sensor.TYPE_MAGNETIC_FIELD -> {
+        System.arraycopy(e.values, 0, lastMag, 0, 3)
+        hasMagSample = true
         val magUt = EmSpectrumEngine.computeEmfMagnitudeUt(e.values[0], e.values[1], e.values[2])
         magHistory.addLast(magUt)
         while (magHistory.size > 32) magHistory.removeFirst()
         val fft = if (magHistory.size >= 8) EmSpectrumEngine.computeNormalizedFft(magHistory.toFloatArray()) else emptyList()
+        val orient = computeOrientationDeg()
         _telemetry.value = cur.copy(
           magXyz = e.values.copyOf(3),
+          azimuthDeg = orient?.first ?: cur.azimuthDeg,
+          pitchDeg = orient?.second ?: cur.pitchDeg,
+          rollDeg = orient?.third ?: cur.rollDeg,
           emSpectrum = cur.emSpectrum.copy(
             emfMagnitudeUt = magUt,
             emfAnomalyDeltaUt = EmSpectrumEngine.computeEmfAnomalyUt(magUt),
@@ -566,6 +656,20 @@ class TricorderSensorController(private val appContext: Context) : SensorEventLi
   private fun updateEm(transform: EmSpectrumSnapshot.() -> EmSpectrumSnapshot) {
     val cur = _telemetry.value
     _telemetry.value = cur.copy(emSpectrum = cur.emSpectrum.transform())
+  }
+
+  private fun computeOrientationDeg(): Triple<Float, Float, Float>? {
+    if (!hasAccelSample || !hasMagSample) return null
+    val r = FloatArray(9)
+    val iMat = FloatArray(9)
+    if (!SensorManager.getRotationMatrix(r, iMat, lastAccel, lastMag)) return null
+    val orient = FloatArray(3)
+    SensorManager.getOrientation(r, orient)
+    val azRaw = Math.toDegrees(orient[0].toDouble()).toFloat()
+    val azimuth = ((azRaw % 360f) + 360f) % 360f
+    val pitch = Math.toDegrees(orient[1].toDouble()).toFloat()
+    val roll = Math.toDegrees(orient[2].toDouble()).toFloat()
+    return Triple(azimuth, pitch, roll)
   }
 
   private fun hasPermission(permission: String): Boolean =

@@ -20,6 +20,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -46,6 +47,36 @@ class ChatController(
     if (healthy) {
       _errorText.value = null
     }
+  }
+
+  /**
+   * Direct conversational voice turn over the live HTTPS /v1/chat/completions controller,
+   * sharing message history with the unified Comms chat view.
+   */
+  suspend fun sendDirectHttpVoiceTurn(userText: String): String? {
+    val httpBase = httpControllerBaseUrlProvider()?.trim()?.trimEnd('/') ?: return null
+    if (httpBase.isBlank()) return null
+    val clean = userText.trim()
+    if (clean.isEmpty()) return null
+    val runId = UUID.randomUUID().toString()
+    _messages.value =
+      _messages.value +
+        ChatMessage(
+          id = UUID.randomUUID().toString(),
+          role = "user",
+          content = listOf(ChatMessageContent(type = "text", text = clean)),
+          timestampMs = System.currentTimeMillis(),
+        )
+    val replyText = sendViaHttpController(httpBase, clean, runId)
+    _messages.value =
+      _messages.value +
+        ChatMessage(
+          id = UUID.randomUUID().toString(),
+          role = "assistant",
+          content = listOf(ChatMessageContent(type = "text", text = replyText)),
+          timestampMs = System.currentTimeMillis(),
+        )
+    return replyText
   }
   private val _sessionKey = MutableStateFlow("main")
   val sessionKey: StateFlow<String> = _sessionKey.asStateFlow()
@@ -80,6 +111,7 @@ class ChatController(
 
   private val pendingRuns = mutableSetOf<String>()
   private val pendingRunTimeoutJobs = ConcurrentHashMap<String, Job>()
+  private val activeHttpCalls = ConcurrentHashMap<String, Call>()
   private val pendingRunTimeoutMs = 120_000L
 
   private var lastHealthPollAtMs: Long? = null
@@ -88,6 +120,7 @@ class ChatController(
     _healthOk.value = false
     // Not an error; keep connection status in the UI pill.
     _errorText.value = null
+    cancelActiveHttpCalls()
     clearPendingRuns()
     pendingToolCallsById.clear()
     publishPendingToolCalls()
@@ -188,7 +221,7 @@ class ChatController(
     if (!httpBase.isNullOrBlank()) {
       scope.launch {
         try {
-          val replyText = sendViaHttpController(httpBase, text)
+          val replyText = sendViaHttpController(httpBase, text, runId)
           _messages.value =
             _messages.value +
               ChatMessage(
@@ -198,8 +231,12 @@ class ChatController(
                 timestampMs = System.currentTimeMillis(),
               )
         } catch (err: Throwable) {
-          _errorText.value = err.message ?: "SolomonPrime HTTP chat failed"
+          val callCancelled = activeHttpCalls[runId]?.isCanceled() == true || err is java.io.IOException && err.message?.contains("Canceled", ignoreCase = true) == true
+          if (!callCancelled) {
+            _errorText.value = err.message ?: "SolomonPrime HTTP chat failed"
+          }
         } finally {
+          activeHttpCalls.remove(runId)
           clearPendingRun(runId)
         }
       }
@@ -253,7 +290,14 @@ class ChatController(
       synchronized(pendingRuns) {
         pendingRuns.toList()
       }
-    if (runIds.isEmpty()) return
+    if (runIds.isEmpty() && activeHttpCalls.isEmpty()) return
+    val httpBase = httpControllerBaseUrlProvider()?.trim()?.trimEnd('/')
+    if (!httpBase.isNullOrBlank() || activeHttpCalls.isNotEmpty()) {
+      cancelActiveHttpCalls()
+      clearPendingRuns()
+      _errorText.value = null
+      return
+    }
     scope.launch {
       for (runId in runIds) {
         try {
@@ -268,6 +312,13 @@ class ChatController(
         }
       }
     }
+  }
+
+  private fun cancelActiveHttpCalls() {
+    for ((_, call) in activeHttpCalls.entries.toList()) {
+      runCatching { call.cancel() }
+    }
+    activeHttpCalls.clear()
   }
 
   fun handleGatewayEvent(event: String, payloadJson: String?) {
@@ -329,7 +380,7 @@ class ChatController(
     }
   }
 
-  private suspend fun sendViaHttpController(baseUrl: String, userText: String): String =
+  private suspend fun sendViaHttpController(baseUrl: String, userText: String, runId: String): String =
     withContext(Dispatchers.IO) {
       val historyItems =
         _messages.value.takeLast(12).mapNotNull { msg ->
@@ -362,12 +413,18 @@ class ChatController(
       if (token.isNotEmpty()) {
         reqBuilder.header("Authorization", "Bearer $token")
       }
-      httpChatClient.newCall(reqBuilder.build()).execute().use { resp ->
-        val raw = resp.body.string()
-        if (!resp.isSuccessful) {
-          throw IllegalStateException("HTTP ${resp.code}: ${raw.take(200).ifBlank { resp.message }}")
+      val call = httpChatClient.newCall(reqBuilder.build())
+      activeHttpCalls[runId] = call
+      try {
+        call.execute().use { resp ->
+          val raw = resp.body.string()
+          if (!resp.isSuccessful) {
+            throw IllegalStateException("HTTP ${resp.code}: ${raw.take(200).ifBlank { resp.message }}")
+          }
+          parseOpenAiCompletionReply(raw)
         }
-        parseOpenAiCompletionReply(raw)
+      } finally {
+        activeHttpCalls.remove(runId)
       }
     }
 
@@ -375,13 +432,55 @@ class ChatController(
     private val replyJson = Json { ignoreUnknownKeys = true }
 
     fun parseOpenAiCompletionReply(rawJson: String): String {
-      val root = replyJson.parseToJsonElement(rawJson) as? JsonObject ?: return "SolomonPrime returned an empty response."
+      val trimmed = rawJson.trim()
+      if (trimmed.isEmpty()) return "SolomonPrime returned an empty response."
+
+      // Handle accidental SSE stream payload even when stream=false was requested.
+      if (trimmed.startsWith("data:")) {
+        val sb = StringBuilder()
+        for (line in trimmed.lineSequence()) {
+          val clean = line.trim()
+          if (!clean.startsWith("data:")) continue
+          val payload = clean.removePrefix("data:").trim()
+          if (payload.isEmpty() || payload == "[DONE]") continue
+          val chunk = runCatching { replyJson.parseToJsonElement(payload) as? JsonObject }.getOrNull() ?: continue
+          val delta = ((chunk["choices"] as? JsonArray)?.firstOrNull() as? JsonObject)?.get("delta") as? JsonObject
+          val piece = (delta?.get("content") as? JsonPrimitive)?.content.orEmpty()
+          if (piece.isNotEmpty()) sb.append(piece)
+        }
+        val assembled = sb.toString().trim()
+        if (assembled.isNotEmpty()) return assembled
+      }
+
+      val root = replyJson.parseToJsonElement(trimmed) as? JsonObject
+        ?: return "SolomonPrime returned an empty response."
+
+      // Surface explicit controller error payloads instead of pretending the reply was empty.
+      val errObj = root["error"] as? JsonObject
+      val errMsg = (errObj?.get("message") as? JsonPrimitive)?.content?.trim().orEmpty()
+        .ifBlank { (root["detail"] as? JsonPrimitive)?.content?.trim().orEmpty() }
+      if (errMsg.isNotEmpty() && root["choices"] == null) {
+        throw IllegalStateException(errMsg)
+      }
+
       val choices = root["choices"] as? JsonArray
       if (choices != null && choices.isNotEmpty()) {
         val first = choices[0] as? JsonObject
         val msg = first?.get("message") as? JsonObject
-        val content = (msg?.get("content") as? JsonPrimitive)?.content?.trim().orEmpty()
+        val contentEl = msg?.get("content")
+        val content =
+          when (contentEl) {
+            is JsonPrimitive -> contentEl.content.trim()
+            is JsonArray ->
+              contentEl.mapNotNull { part ->
+                val obj = part as? JsonObject
+                (obj?.get("text") as? JsonPrimitive)?.content?.trim()?.takeIf { it.isNotEmpty() }
+              }.joinToString("\n").trim()
+            else -> ""
+          }
         if (content.isNotEmpty()) return content
+        val reasoning = (msg?.get("reasoning_content") as? JsonPrimitive)?.content?.trim().orEmpty()
+        if (reasoning.isNotEmpty()) return reasoning
       }
       val direct = (root["reply"] as? JsonPrimitive)?.content?.trim().orEmpty()
         .ifBlank { (root["content"] as? JsonPrimitive)?.content?.trim().orEmpty() }

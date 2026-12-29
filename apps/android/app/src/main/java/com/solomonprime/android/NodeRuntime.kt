@@ -424,6 +424,9 @@ class NodeRuntime(context: Context) {
         val response = operatorSession.request("chat.send", params.toString())
         parseChatSendRunId(response) ?: idempotencyKey
       },
+      sendViaHttpController = { message ->
+        if (httpControllerConnected) chat.sendDirectHttpVoiceTurn(message) else null
+      },
     )
   }
 
@@ -873,11 +876,13 @@ class NodeRuntime(context: Context) {
         _serverName.value = result.third.ifBlank { "controller" }
         _remoteAddress.value = check.normalizedUrl
         chat.onHttpControllerHealthChanged(true)
+        micCapture.onGatewayConnectionChanged(true)
       } else {
         httpControllerConnected = false
         httpControllerStatusText = result.second
         operatorStatusText = result.second
         chat.onHttpControllerHealthChanged(false)
+        micCapture.onGatewayConnectionChanged(operatorConnected)
       }
       updateStatus()
     }
@@ -913,6 +918,7 @@ class NodeRuntime(context: Context) {
     connectedEndpoint = null
     _pendingGatewayTrust.value = null
     chat.onHttpControllerHealthChanged(false)
+    micCapture.onGatewayConnectionChanged(false)
     operatorSession.disconnect()
     nodeSession.disconnect()
     updateStatus()
