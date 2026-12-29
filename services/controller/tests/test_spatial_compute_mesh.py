@@ -98,3 +98,46 @@ def test_4d_wireframe_fusion_and_checksummed_secondary_brain_replication(tmp_pat
 def test_rejects_smb_sqlite_path():
     with pytest.raises(ValueError, match="local SSD only"):
         DistributedSpatialBrainMesh("/mnt/smb/solomon-spatial.db")
+
+
+def test_reconstructs_objects_and_tracks_live_rf_and_vibration_motion_without_faking(tmp_path: Path):
+    mesh = DistributedSpatialBrainMesh(tmp_path / "scene4d.db")
+    t0 = 1_798_610_000.0
+    mesh.register_compute_node(node_id="primary-1", tier="primary_brain", now=t0)
+    mesh.register_compute_node(node_id="gpu-1", tier="spatial_compute", gpu_vram_mb=12288, now=t0)
+
+    # Steady baseline RSSI samples -> ZERO fake motion tracks
+    for dt in (0.0, 2.0, 4.0):
+        mesh.ingest_signal_sample(node_id="galaxy-s6", target_key="ap-5ghz", zone="Living Room", rssi_dbm=-54.0, x_m=0.0, y_m=0.0, observed_at_s=t0 + dt)
+    assert mesh.detect_live_motion_tracks(zone="Living Room", now=t0 + 5.0) == []
+
+    # Person walks across 5GHz RF path (9 dB RSSI drop + footstep vibration) -> genuine 4D motion track!
+    mesh.ingest_signal_sample(node_id="galaxy-s6", target_key="ap-5ghz", zone="Living Room", rssi_dbm=-63.5, x_m=1.2, y_m=0.5, observed_at_s=t0 + 6.0)
+    mesh.ingest_signal_sample(node_id="asus-z01rd", target_key="ap-5ghz", zone="Living Room", rssi_dbm=-62.0, vibration_g=0.42, x_m=2.8, y_m=1.1, observed_at_s=t0 + 8.0)
+
+    scene = mesh.build_4d_house_scene(
+        brain_devices=[
+            {
+                "device_id": "tv-living",
+                "display_name": "Living Room TV",
+                "device_type": "TV_DISPLAY",
+                "location_label": "Living Room",
+                "x_meters": 0.0,
+                "y_meters": 3.0,
+                "z_meters": 1.1,
+                "discovered_by": "Flip 5",
+                "tagged_by": "Owner",
+            }
+        ],
+        zone="Living Room",
+        now=t0 + 10.0,
+    )
+    assert scene["stats"]["objects_total"] == 1
+    assert scene["objects"][0]["wireframe_box_m"]["width"] == 1.20
+    assert scene["stats"]["active_motion_tracks"] == 1
+    track = scene["motion_tracks"][0]
+    assert "rf_rssi_delta" in track["modalities"]
+    assert "vibration" in track["modalities"]
+    assert track["estimated_speed_mps"] > 0.5
+    assert scene["compute_cluster"]["wall_fusion_route"]["assigned_node_id"] == "gpu-1"
+

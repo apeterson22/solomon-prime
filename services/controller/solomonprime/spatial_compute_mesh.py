@@ -19,6 +19,7 @@ import hashlib
 import json
 import math
 import sqlite3
+import statistics
 import time
 import uuid
 from dataclasses import dataclass
@@ -120,6 +121,22 @@ class DistributedSpatialBrainMesh:
                 );
                 CREATE INDEX IF NOT EXISTS idx_walls_zone_time
                     ON wireframe_walls_4d(zone, observed_at_s);
+                CREATE TABLE IF NOT EXISTS signal_motion_samples (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    node_id TEXT NOT NULL,
+                    target_key TEXT NOT NULL,
+                    zone TEXT NOT NULL,
+                    rssi_dbm REAL,
+                    emf_ut REAL,
+                    acoustic_db REAL,
+                    vibration_g REAL,
+                    x_m REAL,
+                    y_m REAL,
+                    z_m REAL,
+                    observed_at_s REAL NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_motion_time
+                    ON signal_motion_samples(observed_at_s);
                 """
             )
 
@@ -481,3 +498,249 @@ class DistributedSpatialBrainMesh:
             )
             applied += 1
         return {"ok": True, "applied": applied, "sha256": computed}
+
+    # --- Object Reconstruction from Edge/Phone Knowledge Brain Data Points ---
+
+    @staticmethod
+    def reconstruct_objects_from_devices(
+        devices: list[dict[str, Any]],
+        *,
+        zone: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Reconstructs 3D wireframe object bounding boxes from Knowledge Brain device/object data points."""
+        dims_by_type: dict[str, tuple[float, float, float]] = {
+            "TV_DISPLAY": (1.20, 0.12, 0.72),
+            "WIFI_ROUTER": (0.28, 0.22, 0.14),
+            "CONTROLLER_SERVER": (0.45, 0.55, 0.22),
+            "AUDIO_SPEAKER": (0.32, 0.28, 0.42),
+            "PHONE_NODE": (0.08, 0.16, 0.02),
+            "BIOMETRIC_RING": (0.03, 0.03, 0.02),
+            "IOT_BEACON": (0.12, 0.12, 0.08),
+            "MANUAL_ANCHOR": (0.15, 0.15, 0.15),
+        }
+        reconstructed: list[dict[str, Any]] = []
+        for d in devices:
+            dtype = str(d.get("device_type") or "UNKNOWN").upper()
+            if dtype == "WIREFRAME_WALL":
+                continue
+            loc = str(d.get("location_label") or d.get("floor_or_zone") or "House").strip()
+            if zone and zone.strip().lower() not in loc.lower():
+                continue
+            w, dep, h = dims_by_type.get(dtype, (0.35, 0.35, 0.35))
+            rf = d.get("rf_metadata") if isinstance(d.get("rf_metadata"), dict) else {}
+            x = d.get("x_meters")
+            y = d.get("y_meters")
+            z = d.get("z_meters")
+            has_xyz = x is not None and y is not None
+            reconstructed.append(
+                {
+                    "object_id": str(d.get("device_id") or d.get("display_name") or "obj"),
+                    "label": str(d.get("display_name") or "Unnamed Object"),
+                    "object_type": dtype,
+                    "zone": loc or "House",
+                    "position": {
+                        "x_m": float(x) if has_xyz else None,
+                        "y_m": float(y) if has_xyz else None,
+                        "z_m": float(z) if z is not None else (0.8 if has_xyz else None),
+                        "calibrated": has_xyz,
+                        "provenance": str(d.get("position_provenance") or ("calibrated" if has_xyz else "unlocated_signal")),
+                    },
+                    "gps": {
+                        "lat": rf.get("gps_lat"),
+                        "lon": rf.get("gps_lon"),
+                        "accuracy_m": rf.get("gps_accuracy_m"),
+                    },
+                    "wireframe_box_m": {"width": w, "depth": dep, "height": h},
+                    "discovered_by": str(d.get("discovered_by") or "edge-node"),
+                    "tagged_by": str(d.get("tagged_by") or "edge-node"),
+                    "last_seen_at": d.get("last_seen_at"),
+                }
+            )
+        return reconstructed
+
+    # --- Live RF / Sonic / Vibration Signal Motion Tracking ---
+
+    def ingest_signal_sample(
+        self,
+        *,
+        node_id: str,
+        target_key: str,
+        zone: str = "House",
+        rssi_dbm: float | None = None,
+        emf_ut: float | None = None,
+        acoustic_db: float | None = None,
+        vibration_g: float | None = None,
+        x_m: float | None = None,
+        y_m: float | None = None,
+        z_m: float | None = None,
+        observed_at_s: float | None = None,
+    ) -> dict[str, Any]:
+        """Stores a live edge signal observation for 4D RF/acoustic/vibration motion tracking."""
+        ts = float(observed_at_s if observed_at_s is not None else time.time())
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO signal_motion_samples
+                    (node_id, target_key, zone, rssi_dbm, emf_ut, acoustic_db, vibration_g, x_m, y_m, z_m, observed_at_s)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    node_id.strip(),
+                    target_key.strip(),
+                    zone.strip() or "House",
+                    rssi_dbm,
+                    emf_ut,
+                    acoustic_db,
+                    vibration_g,
+                    x_m,
+                    y_m,
+                    z_m,
+                    ts,
+                ),
+            )
+            # Prune samples older than 1 hour so WAL stays lean on local SSD
+            conn.execute("DELETE FROM signal_motion_samples WHERE observed_at_s < ?", (ts - 3600.0,))
+        return {"ok": True, "node_id": node_id.strip(), "target_key": target_key.strip(), "observed_at_s": ts}
+
+    def detect_live_motion_tracks(
+        self,
+        *,
+        window_seconds: float = 120.0,
+        rssi_delta_threshold_db: float = 4.5,
+        vibration_threshold_g: float = 0.25,
+        acoustic_delta_threshold_db: float = 10.0,
+        zone: str | None = None,
+        now: float | None = None,
+    ) -> list[dict[str, Any]]:
+        """Detects genuine live motion disturbances from multi-node RF/Wi-Fi RSSI, acoustic, and vibration signals.
+
+        Returns an empty list when signals are steady (never fabricates motion).
+        """
+        ts = float(now if now is not None else time.time())
+        since = ts - max(5.0, float(window_seconds))
+        clauses = ["observed_at_s >= ?"]
+        params: list[Any] = [since]
+        if zone:
+            clauses.append("LOWER(zone) = LOWER(?)")
+            params.append(zone.strip())
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"SELECT * FROM signal_motion_samples WHERE {' AND '.join(clauses)} ORDER BY observed_at_s ASC",
+                params,
+            ).fetchall()
+        if not rows:
+            return []
+
+        # Group by (node_id, target_key) to compute per-link median baselines
+        by_link: dict[tuple[str, str], list[sqlite3.Row]] = {}
+        for r in rows:
+            by_link.setdefault((r["node_id"], r["target_key"]), []).append(r)
+
+        events_by_zone: dict[str, list[dict[str, Any]]] = {}
+        for (node_id, target_key), samples in by_link.items():
+            rssi_vals = [float(s["rssi_dbm"]) for s in samples if s["rssi_dbm"] is not None]
+            ac_vals = [float(s["acoustic_db"]) for s in samples if s["acoustic_db"] is not None]
+            rssi_base = statistics.median(rssi_vals) if len(rssi_vals) >= 2 else None
+            ac_base = statistics.median(ac_vals) if len(ac_vals) >= 2 else None
+
+            for s in samples:
+                triggers: list[str] = []
+                score = 0.0
+                if rssi_base is not None and s["rssi_dbm"] is not None:
+                    delta = abs(float(s["rssi_dbm"]) - rssi_base)
+                    if delta >= rssi_delta_threshold_db:
+                        triggers.append(f"rf_rssi_delta:{delta:.1f}dB")
+                        score = max(score, min(0.95, 0.45 + (delta - rssi_delta_threshold_db) * 0.08))
+                if s["vibration_g"] is not None and float(s["vibration_g"]) >= vibration_threshold_g:
+                    vg = float(s["vibration_g"])
+                    triggers.append(f"vibration:{vg:.2f}g")
+                    score = max(score, min(0.98, 0.60 + vg * 0.35))
+                if ac_base is not None and s["acoustic_db"] is not None:
+                    ad = float(s["acoustic_db"]) - ac_base
+                    if ad >= acoustic_delta_threshold_db:
+                        triggers.append(f"acoustic_spike:+{ad:.1f}dB")
+                        score = max(score, min(0.90, 0.45 + ad * 0.03))
+                if triggers:
+                    z_name = str(s["zone"])
+                    events_by_zone.setdefault(z_name, []).append(
+                        {
+                            "node_id": node_id,
+                            "target_key": target_key,
+                            "x_m": float(s["x_m"]) if s["x_m"] is not None else 0.0,
+                            "y_m": float(s["y_m"]) if s["y_m"] is not None else 0.0,
+                            "z_m": float(s["z_m"]) if s["z_m"] is not None else 1.0,
+                            "t_s": float(s["observed_at_s"]),
+                            "triggers": triggers,
+                            "confidence": round(score, 3),
+                        }
+                    )
+
+        tracks: list[dict[str, Any]] = []
+        for z_name, evs in events_by_zone.items():
+            evs.sort(key=lambda e: e["t_s"])
+            waypoints = [{"x_m": e["x_m"], "y_m": e["y_m"], "z_m": e["z_m"], "t_s": e["t_s"]} for e in evs]
+            dist_total = 0.0
+            for a, b in zip(waypoints, waypoints[1:]):
+                dist_total += math.hypot(b["x_m"] - a["x_m"], b["y_m"] - a["y_m"])
+            dt = max(0.0, waypoints[-1]["t_s"] - waypoints[0]["t_s"])
+            speed_mps = round(dist_total / dt, 2) if dt > 0.25 and dist_total > 0.05 else 0.0
+            modalities = sorted({t.split(":")[0] for e in evs for t in e["triggers"]})
+            nodes = sorted({e["node_id"] for e in evs})
+            first_t = waypoints[0]["t_s"]
+            track_hash = hashlib.sha256(f"{z_name}:{first_t:.0f}".encode()).hexdigest()[:8]
+            tracks.append(
+                {
+                    "track_id": f"motion-{track_hash}",
+                    "zone": z_name,
+                    "event_count": len(evs),
+                    "contributing_nodes": nodes,
+                    "modalities": modalities,
+                    "confidence": round(max(e["confidence"] for e in evs), 3),
+                    "estimated_speed_mps": speed_mps,
+                    "first_seen_s": waypoints[0]["t_s"],
+                    "last_seen_s": waypoints[-1]["t_s"],
+                    "waypoints": waypoints[-24:],
+                }
+            )
+        return tracks
+
+    def build_4d_house_scene(
+        self,
+        *,
+        brain_devices: list[dict[str, Any]],
+        at_timestamp_s: float | None = None,
+        zone: str | None = None,
+        motion_window_seconds: float = 120.0,
+        now: float | None = None,
+    ) -> dict[str, Any]:
+        """Builds the complete 3D/4D House & Property wireframe scene: walls + objects + live motion + cluster compute."""
+        snap = self.query_4d_snapshot(at_timestamp_s=at_timestamp_s, zone=zone)
+        walls = snap["walls"]
+        objects = self.reconstruct_objects_from_devices(brain_devices, zone=zone)
+        motion_tracks = self.detect_live_motion_tracks(
+            window_seconds=motion_window_seconds,
+            zone=zone,
+            now=now,
+        )
+        t_vals = [w["observed_at_s"] for w in walls] + [m["last_seen_s"] for m in motion_tracks]
+        return {
+            "zone": zone or "ALL",
+            "at_timestamp_s": at_timestamp_s,
+            "walls": walls,
+            "objects": objects,
+            "motion_tracks": motion_tracks,
+            "compute_cluster": {
+                "nodes": self.list_compute_nodes(),
+                "wall_fusion_route": self.plan_compute_dispatch("wall_fusion_solver", now=now),
+                "rf_tomography_route": self.plan_compute_dispatch("rf_tomography", now=now),
+                "read_shard_route": self.plan_compute_dispatch("knowledge_read_shard", now=now),
+            },
+            "stats": {
+                "walls_total": len(walls),
+                "walls_fused": sum(1 for w in walls if w["fused"]),
+                "objects_total": len(objects),
+                "active_motion_tracks": len(motion_tracks),
+                "t_min_s": min(t_vals) if t_vals else None,
+                "t_max_s": max(t_vals) if t_vals else None,
+            },
+        }
