@@ -47,7 +47,7 @@ Supported keys:
 - `seed`, `normalize`, `lang`, `output_format`, `latency_tier`
 - `once`
 
-## Config (`~/.apeterson22/solomon-prime.json`)
+## Config (`~/.solomonprime/solomonprime.json`)
 
 ```json5
 {

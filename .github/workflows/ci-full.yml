@@ -35,6 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Public sanitization & secret-scan gate
+        run: python3 scripts/check-public-sanitization.py
       - name: Setup Node & pnpm (locked)
         uses: ./.github/actions/setup-node-env
         with:

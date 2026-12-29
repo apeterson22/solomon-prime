@@ -12,7 +12,7 @@ IRC ships as an extension plugin, but it is configured in the main config under 
 
 ## Quick start
 
-1. Enable IRC config in `~/.apeterson22/solomon-prime.json`.
+1. Enable IRC config in `~/.solomonprime/solomonprime.json`.
 2. Set at least:
 
 ```json

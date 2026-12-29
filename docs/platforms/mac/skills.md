@@ -25,7 +25,7 @@ The macOS app surfaces SolomonPrime skills via the gateway; it does not parse sk
 
 ## Env/API keys
 
-- The app stores keys in `~/.apeterson22/solomon-prime.json` under `skills.entries.<skillKey>`.
+- The app stores keys in `~/.solomonprime/solomonprime.json` under `skills.entries.<skillKey>`.
 - `skills.update` patches `enabled`, `apiKey`, and `env`.
 
 ## Remote mode

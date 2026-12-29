@@ -23,7 +23,7 @@ Note: `agents.list[].groupChat.mentionPatterns` is now used by Telegram/Discord/
 
 ## Config example (WhatsApp)
 
-Add a `groupChat` block to `~/.apeterson22/solomon-prime.json` so display-name pings work even when WhatsApp strips the visual `@` in the text body:
+Add a `groupChat` block to `~/.solomonprime/solomonprime.json` so display-name pings work even when WhatsApp strips the visual `@` in the text body:
 
 ```json5
 {

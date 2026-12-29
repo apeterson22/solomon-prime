@@ -110,7 +110,7 @@ export const STATE_DIR = resolveStateDir();
 /**
  * Config file path (JSON5).
  * Can be overridden via SOLOMONPRIME_CONFIG_PATH.
- * Default: ~/.apeterson22/solomon-prime.json (or $SOLOMONPRIME_STATE_DIR/solomonprime.json)
+ * Default: ~/.solomonprime/solomonprime.json (or $SOLOMONPRIME_STATE_DIR/solomonprime.json)
  */
 export function resolveCanonicalConfigPath(
   env: NodeJS.ProcessEnv = process.env,

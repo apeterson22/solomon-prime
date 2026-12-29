@@ -157,7 +157,7 @@ solomonprime onboard --install-daemon
 编辑配置文件：
 
 ```bash
-nano ~/.apeterson22/solomon-prime.json
+nano ~/.solomonprime/solomonprime.json
 ```
 
 添加你的渠道：

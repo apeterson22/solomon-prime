@@ -9,7 +9,10 @@
 import json, os, subprocess, time
 from pathlib import Path
 
-DYNAMIC_PATH = Path('/home/aaron/.solomonprime/workspace/config/llm-routing-dynamic.json')
+STATE_DIR = Path(os.getenv("SOLOMONPRIME_STATE_DIR", str(Path.home() / ".local" / "state" / "solomonprime"))).expanduser()
+DYNAMIC_PATH = Path(
+    os.getenv("SOLOMONPRIME_ROUTING_DYNAMIC_PATH", str(STATE_DIR / "workspace" / "config" / "llm-routing-dynamic.json"))
+).expanduser()
 
 # Google limits from user screenshots
 GOOGLE_LIMITS = {
@@ -125,6 +128,7 @@ def main():
             'openai': sorted(list(openai_usage.keys())),
         },
     }
+    DYNAMIC_PATH.parent.mkdir(parents=True, exist_ok=True)
     DYNAMIC_PATH.write_text(json.dumps(dynamic, indent=2, sort_keys=True))
     print(str(DYNAMIC_PATH))
 

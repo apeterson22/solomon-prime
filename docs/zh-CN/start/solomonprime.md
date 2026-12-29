@@ -88,7 +88,7 @@ solomonprime channels login
 solomonprime gateway --port 18789
 ```
 
-3. 在 `~/.apeterson22/solomon-prime.json` 中放置最小配置：
+3. 在 `~/.solomonprime/solomonprime.json` 中放置最小配置：
 
 ```json5
 {

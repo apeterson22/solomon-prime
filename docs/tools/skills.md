@@ -23,7 +23,7 @@ If a skill name conflicts, precedence is:
 `<workspace>/skills` (highest) → `~/.solomonprime/skills` → bundled skills (lowest)
 
 Additionally, you can configure extra skill folders (lowest precedence) via
-`skills.load.extraDirs` in `~/.apeterson22/solomon-prime.json`.
+`skills.load.extraDirs` in `~/.solomonprime/solomonprime.json`.
 
 ## Per-agent vs shared skills
 
@@ -185,7 +185,7 @@ Notes:
 If no `metadata.solomonprime` is present, the skill is always eligible (unless
 disabled in config or blocked by `skills.allowBundled` for bundled skills).
 
-## Config overrides (`~/.apeterson22/solomon-prime.json`)
+## Config overrides (`~/.solomonprime/solomonprime.json`)
 
 Bundled/managed skills can be toggled and supplied with env values:
 

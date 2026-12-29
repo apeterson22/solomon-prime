@@ -10,7 +10,7 @@ import { hasExplicitOptions } from "../command-options.js";
 export function registerSetupCommand(program: Command) {
   program
     .command("setup")
-    .description("Initialize ~/.apeterson22/solomon-prime.json and the agent workspace")
+    .description("Initialize ~/.solomonprime/solomonprime.json and the agent workspace")
     .addHelpText(
       "after",
       () =>

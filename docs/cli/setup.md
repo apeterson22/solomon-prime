@@ -8,7 +8,7 @@ title: "setup"
 
 # `solomonprime setup`
 
-Initialize `~/.apeterson22/solomon-prime.json` and the agent workspace.
+Initialize `~/.solomonprime/solomonprime.json` and the agent workspace.
 
 Related:
 

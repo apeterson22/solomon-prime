@@ -8,7 +8,7 @@ title: "Skills Config"
 
 # Skills Config
 
-All skills-related configuration lives under `skills` in `~/.apeterson22/solomon-prime.json`.
+All skills-related configuration lives under `skills` in `~/.solomonprime/solomonprime.json`.
 
 ```json5
 {

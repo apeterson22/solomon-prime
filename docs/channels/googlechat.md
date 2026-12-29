@@ -83,8 +83,8 @@ Use Tailscale Serve for the private dashboard and Funnel for the public webhook 
    # If bound to localhost (127.0.0.1 or 0.0.0.0):
    tailscale serve --bg --https 8443 http://127.0.0.1:18789
 
-   # If bound to Tailscale IP only (e.g., 100.106.161.80):
-   tailscale serve --bg --https 8443 http://100.106.161.80:18789
+   # If bound to Tailscale IP only (e.g., <tailscale-ip>):
+   tailscale serve --bg --https 8443 http://<tailscale-ip>:18789
    ```
 
 3. **Expose only the webhook path publicly:**
@@ -93,8 +93,8 @@ Use Tailscale Serve for the private dashboard and Funnel for the public webhook 
    # If bound to localhost (127.0.0.1 or 0.0.0.0):
    tailscale funnel --bg --set-path /googlechat http://127.0.0.1:18789/googlechat
 
-   # If bound to Tailscale IP only (e.g., 100.106.161.80):
-   tailscale funnel --bg --set-path /googlechat http://100.106.161.80:18789/googlechat
+   # If bound to Tailscale IP only (e.g., <tailscale-ip>):
+   tailscale funnel --bg --set-path /googlechat http://<tailscale-ip>:18789/googlechat
    ```
 
 4. **Authorize the node for Funnel access:**

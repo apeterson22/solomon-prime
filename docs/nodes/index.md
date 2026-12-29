@@ -81,7 +81,7 @@ solomonprime node run --host 127.0.0.1 --port 18790 --display-name "Build Node"
 
 Notes:
 
-- The token is `gateway.auth.token` from the gateway config (`~/.apeterson22/solomon-prime.json` on the gateway host).
+- The token is `gateway.auth.token` from the gateway config (`~/.solomonprime/solomonprime.json` on the gateway host).
 - `solomonprime node run` reads `SOLOMONPRIME_GATEWAY_TOKEN` for auth.
 
 ### Start a node host (service)

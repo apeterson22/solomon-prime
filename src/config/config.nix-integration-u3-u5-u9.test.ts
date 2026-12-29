@@ -74,7 +74,7 @@ describe("Nix integration (U3, U5, U9)", () => {
       ).toBe(path.join(path.resolve(customHome), ".solomonprime"));
     });
 
-    it("CONFIG_PATH defaults to SOLOMONPRIME_HOME/.apeterson22/solomon-prime.json", () => {
+    it("CONFIG_PATH defaults to SOLOMONPRIME_HOME/.solomonprime/solomonprime.json", () => {
       const customHome = path.join(path.sep, "custom", "home");
       expect(
         resolveConfigPathCandidate(
@@ -87,7 +87,7 @@ describe("Nix integration (U3, U5, U9)", () => {
       ).toBe(path.join(path.resolve(customHome), ".solomonprime", "solomonprime.json"));
     });
 
-    it("CONFIG_PATH defaults to ~/.apeterson22/solomon-prime.json when env not set", () => {
+    it("CONFIG_PATH defaults to ~/.solomonprime/solomonprime.json when env not set", () => {
       expect(
         resolveConfigPathCandidate(
           envWith({ SOLOMONPRIME_CONFIG_PATH: undefined, SOLOMONPRIME_STATE_DIR: undefined }),

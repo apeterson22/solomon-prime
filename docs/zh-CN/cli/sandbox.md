@@ -127,7 +127,7 @@ solomonprime sandbox recreate --agent alfred
 
 ## 配置
 
-沙箱设置位于 `~/.apeterson22/solomon-prime.json` 的 `agents.defaults.sandbox` 下（每个智能体的覆盖设置在 `agents.list[].sandbox` 中）：
+沙箱设置位于 `~/.solomonprime/solomonprime.json` 的 `agents.defaults.sandbox` 下（每个智能体的覆盖设置在 `agents.list[].sandbox` 中）：
 
 ```jsonc
 {

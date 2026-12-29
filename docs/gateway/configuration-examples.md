@@ -22,7 +22,7 @@ Examples below are aligned with the current config schema. For the exhaustive re
 }
 ```
 
-Save to `~/.apeterson22/solomon-prime.json` and you can DM the bot from that number.
+Save to `~/.solomonprime/solomonprime.json` and you can DM the bot from that number.
 
 ### Recommended starter
 

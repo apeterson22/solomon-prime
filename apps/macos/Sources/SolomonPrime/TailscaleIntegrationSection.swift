@@ -236,7 +236,7 @@ struct TailscaleIntegrationSection: View {
             .textFieldStyle(.roundedBorder)
             .frame(maxWidth: 240)
             .onSubmit { Task { await self.applySettings() } }
-        Text("Stored in ~/.apeterson22/solomon-prime.json. Prefer SOLOMONPRIME_GATEWAY_PASSWORD for production.")
+        Text("Stored in ~/.solomonprime/solomonprime.json. Prefer SOLOMONPRIME_GATEWAY_PASSWORD for production.")
             .font(.caption)
             .foregroundStyle(.secondary)
         Button("Update password") { Task { await self.applySettings() } }
@@ -295,9 +295,9 @@ struct TailscaleIntegrationSection: View {
         }
 
         if self.connectionMode == .local, !self.isPaused {
-            self.statusMessage = "Saved to ~/.apeterson22/solomon-prime.json. Restarting gateway…"
+            self.statusMessage = "Saved to ~/.solomonprime/solomonprime.json. Restarting gateway…"
         } else {
-            self.statusMessage = "Saved to ~/.apeterson22/solomon-prime.json. Restart the gateway to apply."
+            self.statusMessage = "Saved to ~/.solomonprime/solomonprime.json. Restart the gateway to apply."
         }
         self.restartGatewayIfNeeded()
     }

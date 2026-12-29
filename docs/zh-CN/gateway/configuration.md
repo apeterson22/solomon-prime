@@ -1,7 +1,7 @@
 ---
 read_when:
   - 添加或修改配置字段时
-summary: ~/.apeterson22/solomon-prime.json 的所有配置选项及示例
+summary: ~/.solomonprime/solomonprime.json 的所有配置选项及示例
 title: 配置
 x-i18n:
   generated_at: "2026-02-01T21:29:41Z"
@@ -14,7 +14,7 @@ x-i18n:
 
 # 配置 🔧
 
-SolomonPrime 从 `~/.apeterson22/solomon-prime.json` 读取可选的 **JSON5** 配置（支持注释和尾逗号）。
+SolomonPrime 从 `~/.solomonprime/solomonprime.json` 读取可选的 **JSON5** 配置（支持注释和尾逗号）。
 
 如果文件不存在，SolomonPrime 使用安全的默认值（内置 Pi 智能体 + 按发送者分会话 + 工作区 `~/.solomonprime/workspace`）。通常只在以下情况需要配置：
 
@@ -57,7 +57,7 @@ Gateway 网关通过 `config.schema` 暴露配置的 JSON Schema 表示，供 UI
 它会写入重启哨兵文件，并在 Gateway 网关恢复后 ping 最后活跃的会话。
 
 警告：`config.apply` 会替换**整个配置**。如果你只想更改部分键，
-请使用 `config.patch` 或 `solomonprime config set`。请备份 `~/.apeterson22/solomon-prime.json`。
+请使用 `config.patch` 或 `solomonprime config set`。请备份 `~/.solomonprime/solomonprime.json`。
 
 参数：
 
@@ -161,7 +161,7 @@ scripts/sandbox-setup.sh
 ### 基本用法
 
 ```json5
-// ~/.apeterson22/solomon-prime.json
+// ~/.solomonprime/solomonprime.json
 {
   gateway: { port: 18789 },
 
@@ -231,7 +231,7 @@ scripts/sandbox-setup.sh
 ### 示例：多客户法律事务设置
 
 ```json5
-// ~/.apeterson22/solomon-prime.json
+// ~/.solomonprime/solomonprime.json
 {
   gateway: { port: 18789, auth: { token: "secret" } },
 
@@ -2953,7 +2953,7 @@ SolomonPrime 可以为 SolomonPrime 启动一个**专用、隔离的** Chrome/Br
 
 macOS 应用行为：
 
-- SolomonPrime.app 监视 `~/.apeterson22/solomon-prime.json`，当 `gateway.mode` 或 `gateway.remote.url` 变更时实时切换模式。
+- SolomonPrime.app 监视 `~/.solomonprime/solomonprime.json`，当 `gateway.mode` 或 `gateway.remote.url` 变更时实时切换模式。
 - 如果 `gateway.mode` 未设置但 `gateway.remote.url` 已设置，macOS 应用将其视为远程模式。
 - 当你在 macOS 应用中更改连接模式时，它会将 `gateway.mode`（以及远程模式下的 `gateway.remote.url` + `gateway.remote.transport`）写回配置文件。
 
@@ -2987,7 +2987,7 @@ macOS 应用行为：
 
 ### `gateway.reload`（配置热重载）
 
-Gateway 网关监视 `~/.apeterson22/solomon-prime.json`（或 `SOLOMONPRIME_CONFIG_PATH`）并自动应用更改。
+Gateway 网关监视 `~/.solomonprime/solomonprime.json`（或 `SOLOMONPRIME_CONFIG_PATH`）并自动应用更改。
 
 模式：
 
@@ -3011,7 +3011,7 @@ Gateway 网关监视 `~/.apeterson22/solomon-prime.json`（或 `SOLOMONPRIME_CON
 
 监视的文件：
 
-- `~/.apeterson22/solomon-prime.json`（或 `SOLOMONPRIME_CONFIG_PATH`）
+- `~/.solomonprime/solomonprime.json`（或 `SOLOMONPRIME_CONFIG_PATH`）
 
 热应用（无需完全重启 Gateway 网关）：
 

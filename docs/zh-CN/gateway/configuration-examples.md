@@ -29,7 +29,7 @@ x-i18n:
 }
 ```
 
-保存到 `~/.apeterson22/solomon-prime.json`，你就可以从该号码私信机器人了。
+保存到 `~/.solomonprime/solomonprime.json`，你就可以从该号码私信机器人了。
 
 ### 推荐的入门配置
 

@@ -1,6 +1,6 @@
 ---
 title: "Configuration Reference"
-description: "Complete field-by-field reference for ~/.apeterson22/solomon-prime.json"
+description: "Complete field-by-field reference for ~/.solomonprime/solomonprime.json"
 summary: "Complete reference for every SolomonPrime config key, defaults, and channel settings"
 read_when:
   - You need exact field-level config semantics or defaults
@@ -9,7 +9,7 @@ read_when:
 
 # Configuration Reference
 
-Every field available in `~/.apeterson22/solomon-prime.json`. For a task-oriented overview, see [Configuration](/gateway/configuration).
+Every field available in `~/.solomonprime/solomonprime.json`. For a task-oriented overview, see [Configuration](/gateway/configuration).
 
 Config format is **JSON5** (comments + trailing commas allowed). All fields are optional — SolomonPrime uses safe defaults when omitted.
 
@@ -2768,7 +2768,7 @@ Template placeholders expanded in `tools.media.models[].args`:
 Split config into multiple files:
 
 ```json5
-// ~/.apeterson22/solomon-prime.json
+// ~/.solomonprime/solomonprime.json
 {
   gateway: { port: 18789 },
   agents: { $include: "./agents.json5" },

@@ -39,7 +39,7 @@ reach other host locations unless sandboxing is enabled. See
 
 ## Paths (quick map)
 
-- Config: `~/.apeterson22/solomon-prime.json` (or `SOLOMONPRIME_CONFIG_PATH`)
+- Config: `~/.solomonprime/solomonprime.json` (or `SOLOMONPRIME_CONFIG_PATH`)
 - State dir: `~/.solomonprime` (or `SOLOMONPRIME_STATE_DIR`)
 - Workspace: `~/.solomonprime/workspace` (or `~/.solomonprime/workspace-<agentId>`)
 - Agent dir: `~/.solomonprime/agents/<agentId>/agent` (or `agents.list[].agentDir`)
@@ -303,7 +303,7 @@ solomonprime channels login --channel whatsapp --account personal
 solomonprime channels login --channel whatsapp --account biz
 ```
 
-`~/.apeterson22/solomon-prime.json` (JSON5):
+`~/.solomonprime/solomonprime.json` (JSON5):
 
 ```js
 {

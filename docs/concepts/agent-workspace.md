@@ -26,7 +26,7 @@ inside a sandbox workspace under `~/.solomonprime/sandboxes`, not your host work
 - Default: `~/.solomonprime/workspace`
 - If `SOLOMONPRIME_PROFILE` is set and not `"default"`, the default becomes
   `~/.solomonprime/workspace-<profile>`.
-- Override in `~/.apeterson22/solomon-prime.json`:
+- Override in `~/.solomonprime/solomonprime.json`:
 
 ```json5
 {
@@ -125,7 +125,7 @@ files.
 
 These live under `~/.solomonprime/` and should NOT be committed to the workspace repo:
 
-- `~/.apeterson22/solomon-prime.json` (config)
+- `~/.solomonprime/solomonprime.json` (config)
 - `~/.solomonprime/credentials/` (OAuth tokens, API keys)
 - `~/.solomonprime/agents/<agentId>/sessions/` (session transcripts + metadata)
 - `~/.solomonprime/skills/` (managed skills)
@@ -221,7 +221,7 @@ Suggested `.gitignore` starter:
 ## Moving the workspace to a new machine
 
 1. Clone the repo to the desired path (default `~/.solomonprime/workspace`).
-2. Set `agents.defaults.workspace` to that path in `~/.apeterson22/solomon-prime.json`.
+2. Set `agents.defaults.workspace` to that path in `~/.solomonprime/solomonprime.json`.
 3. Run `solomonprime setup --workspace <path>` to seed any missing files.
 4. If you need sessions, copy `~/.solomonprime/agents/<agentId>/sessions/` from the
    old machine separately.

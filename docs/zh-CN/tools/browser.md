@@ -55,7 +55,7 @@ solomonprime browser --browser-profile solomonprime snapshot
 
 ## 配置
 
-浏览器设置位于 `~/.apeterson22/solomon-prime.json`。
+浏览器设置位于 `~/.solomonprime/solomonprime.json`。
 
 ```json5
 {

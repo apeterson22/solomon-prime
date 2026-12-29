@@ -9,7 +9,7 @@ title: "Configuration"
 
 # Configuration
 
-SolomonPrime reads an optional <Tooltip tip="JSON5 supports comments and trailing commas">**JSON5**</Tooltip> config from `~/.apeterson22/solomon-prime.json`.
+SolomonPrime reads an optional <Tooltip tip="JSON5 supports comments and trailing commas">**JSON5**</Tooltip> config from `~/.solomonprime/solomonprime.json`.
 
 If the file is missing, SolomonPrime uses safe defaults. Common reasons to add a config:
 
@@ -26,7 +26,7 @@ See the [full reference](/gateway/configuration-reference) for every available f
 ## Minimal config
 
 ```json5
-// ~/.apeterson22/solomon-prime.json
+// ~/.solomonprime/solomonprime.json
 {
   agents: { defaults: { workspace: "~/.solomonprime/workspace" } },
   channels: { whatsapp: { allowFrom: ["+15555550123"] } },
@@ -54,7 +54,7 @@ See the [full reference](/gateway/configuration-reference) for every available f
     The Control UI renders a form from the config schema, with a **Raw JSON** editor as an escape hatch.
   </Tab>
   <Tab title="Direct edit">
-    Edit `~/.apeterson22/solomon-prime.json` directly. The Gateway watches the file and applies changes automatically (see [hot reload](#config-hot-reload)).
+    Edit `~/.solomonprime/solomonprime.json` directly. The Gateway watches the file and applies changes automatically (see [hot reload](#config-hot-reload)).
   </Tab>
 </Tabs>
 
@@ -321,7 +321,7 @@ When validation fails:
     Use `$include` to organize large configs:
 
     ```json5
-    // ~/.apeterson22/solomon-prime.json
+    // ~/.solomonprime/solomonprime.json
     {
       gateway: { port: 18789 },
       agents: { $include: "./agents.json5" },
@@ -343,7 +343,7 @@ When validation fails:
 
 ## Config hot reload
 
-The Gateway watches `~/.apeterson22/solomon-prime.json` and applies changes automatically — no manual restart needed for most settings.
+The Gateway watches `~/.solomonprime/solomonprime.json` and applies changes automatically — no manual restart needed for most settings.
 
 ### Reload modes
 

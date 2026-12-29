@@ -13,7 +13,7 @@ SolomonPrime runs a single embedded agent runtime derived from **pi-mono**.
 
 SolomonPrime uses a single agent workspace directory (`agents.defaults.workspace`) as the agent’s **only** working directory (`cwd`) for tools and context.
 
-Recommended: use `solomonprime setup` to create `~/.apeterson22/solomon-prime.json` if missing and initialize the workspace files.
+Recommended: use `solomonprime setup` to create `~/.solomonprime/solomonprime.json` if missing and initialize the workspace files.
 
 Full workspace layout + backup guide: [Agent workspace](/concepts/agent-workspace)
 

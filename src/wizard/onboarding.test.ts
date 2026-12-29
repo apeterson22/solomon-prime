@@ -70,7 +70,7 @@ const ensureWorkspaceAndSessions = vi.hoisted(() => vi.fn(async () => {}));
 const writeConfigFile = vi.hoisted(() => vi.fn(async () => {}));
 const readConfigFileSnapshot = vi.hoisted(() =>
   vi.fn(async () => ({
-    path: "/tmp/.apeterson22/solomon-prime.json",
+    path: "/tmp/.solomonprime/solomonprime.json",
     exists: false,
     raw: null as string | null,
     parsed: {},
@@ -235,7 +235,7 @@ describe("runOnboardingWizard", () => {
 
   it("exits when config is invalid", async () => {
     readConfigFileSnapshot.mockResolvedValueOnce({
-      path: "/tmp/.apeterson22/solomon-prime.json",
+      path: "/tmp/.solomonprime/solomonprime.json",
       exists: true,
       raw: "{}",
       parsed: {},

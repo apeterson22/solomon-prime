@@ -39,7 +39,7 @@ Defaults:
 
 ## API key
 
-Set `OPENAI_API_KEY`, or configure it in `~/.apeterson22/solomon-prime.json`:
+Set `OPENAI_API_KEY`, or configure it in `~/.solomonprime/solomonprime.json`:
 
 ```json5
 {

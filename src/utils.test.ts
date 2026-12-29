@@ -168,8 +168,8 @@ describe("shortenHomePath", () => {
     vi.stubEnv("HOME", "/home/other");
 
     expect(
-      shortenHomePath(`${path.resolve("/srv/solomonprime-home")}/.apeterson22/solomon-prime.json`),
-    ).toBe("$SOLOMONPRIME_HOME/.apeterson22/solomon-prime.json");
+      shortenHomePath(`${path.resolve("/srv/solomonprime-home")}/.solomonprime/solomonprime.json`),
+    ).toBe("$SOLOMONPRIME_HOME/.solomonprime/solomonprime.json");
 
     vi.unstubAllEnvs();
   });
@@ -182,9 +182,9 @@ describe("shortenHomeInString", () => {
 
     expect(
       shortenHomeInString(
-        `config: ${path.resolve("/srv/solomonprime-home")}/.apeterson22/solomon-prime.json`,
+        `config: ${path.resolve("/srv/solomonprime-home")}/.solomonprime/solomonprime.json`,
       ),
-    ).toBe("config: $SOLOMONPRIME_HOME/.apeterson22/solomon-prime.json");
+    ).toBe("config: $SOLOMONPRIME_HOME/.solomonprime/solomonprime.json");
 
     vi.unstubAllEnvs();
   });

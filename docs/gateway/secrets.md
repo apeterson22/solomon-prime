@@ -244,7 +244,7 @@ Optional per-id errors:
 
 ## In-scope fields (v1)
 
-### `~/.apeterson22/solomon-prime.json`
+### `~/.solomonprime/solomonprime.json`
 
 - `models.providers.<provider>.apiKey`
 - `skills.entries.<skillKey>.apiKey`

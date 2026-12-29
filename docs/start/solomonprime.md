@@ -55,7 +55,7 @@ solomonprime channels login
 solomonprime gateway --port 18789
 ```
 
-3. Put a minimal config in `~/.apeterson22/solomon-prime.json`:
+3. Put a minimal config in `~/.solomonprime/solomonprime.json`:
 
 ```json5
 {

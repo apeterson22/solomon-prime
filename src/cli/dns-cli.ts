@@ -154,7 +154,7 @@ export function registerDnsCli(program: Command) {
         }).trimEnd(),
       );
       defaultRuntime.log("");
-      defaultRuntime.log(theme.heading("Recommended ~/.apeterson22/solomon-prime.json:"));
+      defaultRuntime.log(theme.heading("Recommended ~/.solomonprime/solomonprime.json:"));
       defaultRuntime.log(
         JSON.stringify(
           {
@@ -255,7 +255,7 @@ export function registerDnsCli(program: Command) {
         defaultRuntime.log("");
         defaultRuntime.log(
           theme.muted(
-            "Note: enable discovery.wideArea.enabled in ~/.apeterson22/solomon-prime.json on the gateway and restart the gateway so it writes the DNS-SD zone.",
+            "Note: enable discovery.wideArea.enabled in ~/.solomonprime/solomonprime.json on the gateway and restart the gateway so it writes the DNS-SD zone.",
           ),
         );
       }

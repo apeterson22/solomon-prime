@@ -6,7 +6,7 @@ import Testing
     @Test func configGetSnapshotMainKeyFallsBackToMainWhenMissing() throws {
         let json = """
         {
-          "path": "/Users/pete/.apeterson22/solomon-prime.json",
+          "path": "/Users/pete/.solomonprime/solomonprime.json",
           "exists": true,
           "raw": null,
           "parsed": {},
@@ -22,7 +22,7 @@ import Testing
     @Test func configGetSnapshotMainKeyTrimsAndUsesValue() throws {
         let json = """
         {
-          "path": "/Users/pete/.apeterson22/solomon-prime.json",
+          "path": "/Users/pete/.solomonprime/solomonprime.json",
           "exists": true,
           "raw": null,
           "parsed": {},

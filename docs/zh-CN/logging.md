@@ -31,7 +31,7 @@ SolomonPrime 在两个地方记录日志：
 
 日期使用 Gateway 网关主机的本地时区。
 
-你可以在 `~/.apeterson22/solomon-prime.json` 中覆盖此设置：
+你可以在 `~/.solomonprime/solomonprime.json` 中覆盖此设置：
 
 ```json
 {
@@ -103,7 +103,7 @@ solomonprime channels logs --channel whatsapp
 
 ## 配置日志
 
-所有日志配置都在 `~/.apeterson22/solomon-prime.json` 的 `logging` 下。
+所有日志配置都在 `~/.solomonprime/solomonprime.json` 的 `logging` 下。
 
 ```json
 {

@@ -308,7 +308,7 @@ export async function finalizeOnboardingWizard(
     await prompter.note(
       [
         "Gateway token: shared auth for the Gateway + Control UI.",
-        "Stored in: ~/.apeterson22/solomon-prime.json (gateway.auth.token) or SOLOMONPRIME_GATEWAY_TOKEN.",
+        "Stored in: ~/.solomonprime/solomonprime.json (gateway.auth.token) or SOLOMONPRIME_GATEWAY_TOKEN.",
         `View token: ${formatCliCommand("solomonprime config get gateway.auth.token")}`,
         `Generate token: ${formatCliCommand("solomonprime doctor --generate-gateway-token")}`,
         "Web UI stores a copy in this browser's localStorage (solomonprime.control.settings.v1).",

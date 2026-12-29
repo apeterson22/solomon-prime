@@ -28,7 +28,7 @@ x-i18n:
 - 默认：`~/.solomonprime/workspace`
 - 如果设置了 `SOLOMONPRIME_PROFILE` 且不是 `"default"`，默认值变为
   `~/.solomonprime/workspace-<profile>`。
-- 在 `~/.apeterson22/solomon-prime.json` 中覆盖：
+- 在 `~/.solomonprime/solomonprime.json` 中覆盖：
 
 ```json5
 {
@@ -117,7 +117,7 @@ x-i18n:
 
 这些位于 `~/.solomonprime/` 下，不应提交到工作区仓库：
 
-- `~/.apeterson22/solomon-prime.json`（配置）
+- `~/.solomonprime/solomonprime.json`（配置）
 - `~/.solomonprime/credentials/`（OAuth token、API 密钥）
 - `~/.solomonprime/agents/<agentId>/sessions/`（会话记录 + 元数据）
 - `~/.solomonprime/skills/`（托管的 Skills）
@@ -208,7 +208,7 @@ git push
 ## 将工作区迁移到新机器
 
 1. 将仓库克隆到所需路径（默认 `~/.solomonprime/workspace`）。
-2. 在 `~/.apeterson22/solomon-prime.json` 中将 `agents.defaults.workspace` 设置为该路径。
+2. 在 `~/.solomonprime/solomonprime.json` 中将 `agents.defaults.workspace` 设置为该路径。
 3. 运行 `solomonprime setup --workspace <path>` 来填充任何缺失的文件。
 4. 如果你需要会话，请单独从旧机器复制 `~/.solomonprime/agents/<agentId>/sessions/`。
 

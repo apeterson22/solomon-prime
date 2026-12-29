@@ -18,10 +18,13 @@ import shutil
 from pathlib import Path
 from datetime import datetime
 
-CONFIG_FILE = Path.home() / ".hermes" / "config.yaml"
-REGISTRY_FILE = Path.home() / ".hermes" / "model-registry.yaml"
-QUOTA_FILE = Path.home() / ".hermes" / "model-quota.json"
-HARMONY_CLI = "hermes"
+STATE_DIR = Path(os.environ.get("SOLOMONPRIME_STATE_DIR", str(Path.home() / ".local" / "state" / "solomonprime"))).expanduser()
+CONFIG_FILE = Path(os.environ.get("SOLOMONPRIME_MODEL_CONFIG_PATH", str(STATE_DIR / "config.local.yaml"))).expanduser()
+REGISTRY_FILE = Path(
+    os.environ.get("SOLOMONPRIME_MODEL_REGISTRY_PATH", str(Path(__file__).resolve().parent / "model-registry.yaml"))
+).expanduser()
+QUOTA_FILE = Path(os.environ.get("SOLOMONPRIME_MODEL_QUOTA_STATE", str(STATE_DIR / "model-quota.json"))).expanduser()
+HARMONY_CLI = os.environ.get("SOLOMONPRIME_CLI", "solomonprime")
 
 def load_yaml(path: Path) -> dict:
     """Load a YAML file."""

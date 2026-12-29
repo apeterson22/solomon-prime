@@ -181,7 +181,7 @@ solomonprime channels add
 
 ### 通过配置文件配置
 
-编辑 `~/.apeterson22/solomon-prime.json`：
+编辑 `~/.solomonprime/solomonprime.json`：
 
 ```json5
 {

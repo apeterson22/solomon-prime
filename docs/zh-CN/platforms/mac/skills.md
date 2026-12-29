@@ -32,7 +32,7 @@ macOS 应用通过 Gateway 网关展示 SolomonPrime Skills；它不会在本地
 
 ## 环境变量/API 密钥
 
-- 应用将密钥存储在 `~/.apeterson22/solomon-prime.json` 的 `skills.entries.<skillKey>` 下。
+- 应用将密钥存储在 `~/.solomonprime/solomonprime.json` 的 `skills.entries.<skillKey>` 下。
 - `skills.update` 更新 `enabled`、`apiKey` 和 `env`。
 
 ## 远程模式

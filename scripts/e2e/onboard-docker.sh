@@ -300,7 +300,7 @@ TRASH
 
     # Assert config + workspace scaffolding.
     workspace_dir="$HOME/.solomonprime/workspace"
-    config_path="$HOME/.apeterson22/solomon-prime.json"
+    config_path="$HOME/.solomonprime/solomonprime.json"
     sessions_dir="$HOME/.solomonprime/agents/main/sessions"
 
     assert_file "$config_path"
@@ -371,7 +371,7 @@ NODE
       --skip-skills \
       --skip-health
 
-    config_path="$HOME/.apeterson22/solomon-prime.json"
+    config_path="$HOME/.solomonprime/solomonprime.json"
     assert_file "$config_path"
 
     CONFIG_PATH="$config_path" node --input-type=module - <<'"'"'NODE'"'"'
@@ -407,7 +407,7 @@ NODE
     export HOME="$home_dir"
     mkdir -p "$HOME/.solomonprime"
     # Seed a remote config to exercise reset path.
-	    cat > "$HOME/.apeterson22/solomon-prime.json" <<'"'"'JSON'"'"'
+	    cat > "$HOME/.solomonprime/solomonprime.json" <<'"'"'JSON'"'"'
 {
   "meta": {},
   "agents": { "defaults": { "workspace": "/root/old" } },
@@ -430,7 +430,7 @@ JSON
       --skip-ui \
       --skip-health
 
-    config_path="$HOME/.apeterson22/solomon-prime.json"
+    config_path="$HOME/.solomonprime/solomonprime.json"
     assert_file "$config_path"
 
     CONFIG_PATH="$config_path" node --input-type=module - <<'"'"'NODE'"'"'
@@ -463,7 +463,7 @@ NODE
 	    # Channels-only configure flow.
 	    run_wizard_cmd channels "$home_dir" "node \"$SOLOMONPRIME_ENTRY\" configure --section channels" send_channels_flow
 
-    config_path="$HOME/.apeterson22/solomon-prime.json"
+    config_path="$HOME/.solomonprime/solomonprime.json"
     assert_file "$config_path"
 
     CONFIG_PATH="$config_path" node --input-type=module - <<'"'"'NODE'"'"'
@@ -503,7 +503,7 @@ NODE
     export HOME="$home_dir"
     mkdir -p "$HOME/.solomonprime"
     # Seed skills config to ensure it survives the wizard.
-	    cat > "$HOME/.apeterson22/solomon-prime.json" <<'"'"'JSON'"'"'
+	    cat > "$HOME/.solomonprime/solomonprime.json" <<'"'"'JSON'"'"'
 {
   "meta": {},
   "skills": {
@@ -515,7 +515,7 @@ JSON
 
 	    run_wizard_cmd skills "$home_dir" "node \"$SOLOMONPRIME_ENTRY\" configure --section skills" send_skills_flow
 
-    config_path="$HOME/.apeterson22/solomon-prime.json"
+    config_path="$HOME/.solomonprime/solomonprime.json"
     assert_file "$config_path"
 
     CONFIG_PATH="$config_path" node --input-type=module - <<'"'"'NODE'"'"'

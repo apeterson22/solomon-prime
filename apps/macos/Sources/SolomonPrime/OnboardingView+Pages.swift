@@ -500,7 +500,7 @@ extension OnboardingView {
                                     let saved = await self.saveAgentWorkspace(AgentWorkspace.displayPath(for: url))
                                     if saved {
                                         self.workspaceStatus =
-                                            "Saved to ~/.apeterson22/solomon-prime.json (agents.defaults.workspace)"
+                                            "Saved to ~/.solomonprime/solomonprime.json (agents.defaults.workspace)"
                                     }
                                 }
                             }

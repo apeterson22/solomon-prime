@@ -140,7 +140,7 @@ solomonprime hooks disable command-logger
 
 ## Configuration
 
-Hooks can be configured in `~/.apeterson22/solomon-prime.json`:
+Hooks can be configured in `~/.solomonprime/solomonprime.json`:
 
 ```json
 {

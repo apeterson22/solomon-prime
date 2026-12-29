@@ -20,8 +20,11 @@ import subprocess
 from pathlib import Path
 from datetime import datetime, timezone
 
-QUOTA_FILE = Path.home() / ".hermes" / "model-quota.json"
-REGISTRY_FILE = Path.home() / ".hermes" / "model-registry.yaml"
+STATE_DIR = Path(os.environ.get("SOLOMONPRIME_STATE_DIR", str(Path.home() / ".local" / "state" / "solomonprime"))).expanduser()
+QUOTA_FILE = Path(os.environ.get("SOLOMONPRIME_MODEL_QUOTA_STATE", str(STATE_DIR / "model-quota.json"))).expanduser()
+REGISTRY_FILE = Path(
+    os.environ.get("SOLOMONPRIME_MODEL_REGISTRY_PATH", str(Path(__file__).resolve().parent / "model-registry.yaml"))
+).expanduser()
 
 DEFAULT_STATE = {
     "current_model": None,

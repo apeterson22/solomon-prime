@@ -97,7 +97,7 @@ current limits and pricing.
 ### Where to set the key (recommended)
 
 **Recommended:** run `solomonprime configure --section web`. It stores the key in
-`~/.apeterson22/solomon-prime.json` under `tools.web.search.apiKey`.
+`~/.solomonprime/solomonprime.json` under `tools.web.search.apiKey`.
 
 **Environment alternative:** set `BRAVE_API_KEY` in the Gateway process
 environment. For a gateway install, put it in `~/.solomonprime/.env` (or your

@@ -15,7 +15,7 @@ x-i18n:
 
 # Skills 配置
 
-所有 Skills 相关配置都位于 `~/.apeterson22/solomon-prime.json` 中的 `skills` 下。
+所有 Skills 相关配置都位于 `~/.solomonprime/solomonprime.json` 中的 `skills` 下。
 
 ```json5
 {
