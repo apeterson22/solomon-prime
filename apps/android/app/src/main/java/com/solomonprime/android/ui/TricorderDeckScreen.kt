@@ -11,6 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,9 +33,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,8 +62,11 @@ import com.solomonprime.android.tricorder.ManualReferenceStore
 import com.solomonprime.android.tricorder.TricorderLiveTelemetry
 import com.solomonprime.android.tricorder.TricorderSensorController
 import com.solomonprime.android.tricorder.WifiThrottleState
+import com.solomonprime.android.tricorder.WireframeStructureEngine
+import com.solomonprime.android.tricorder.WireframeStructureStore
 import com.solomonprime.android.tricorder.rememberFoldablePosture
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 private enum class TricorderSubDeck(val title: String) {
@@ -109,6 +116,7 @@ fun TricorderDeckScreen(
   manualReferences: ManualReferenceStore? = null,
   peerMesh: BluetoothPeerMesh? = null,
   deviceKnowledgeBrain: DeviceKnowledgeBrainStore? = null,
+  wireframeStore: WireframeStructureStore? = null,
   localActorName: String = "mobile-edge-node",
   controllerBaseUrl: String? = null,
   controllerBearerToken: String? = null,
@@ -325,6 +333,7 @@ fun TricorderDeckScreen(
             onToggleSensors = { controller.setSensorReadingsEnabled(!telemetry.sensorReadingsEnabled) },
             onCalibrateAltitude = { controller.calibrateRelativeAltitude() },
             deviceKnowledgeBrain = deviceKnowledgeBrain,
+            wireframeStore = wireframeStore,
             localActorName = actorLabel,
             controllerBaseUrl = controllerBaseUrl,
             controllerBearerToken = controllerBearerToken,
@@ -404,6 +413,7 @@ fun TricorderDeckScreen(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SpatialSurveyPanel(
   wifiCount: Int,
@@ -418,28 +428,189 @@ private fun SpatialSurveyPanel(
   onToggleSensors: () -> Unit,
   onCalibrateAltitude: () -> Boolean,
   deviceKnowledgeBrain: DeviceKnowledgeBrainStore? = null,
+  wireframeStore: WireframeStructureStore? = null,
   localActorName: String = "mobile-edge-node",
   controllerBaseUrl: String? = null,
   controllerBearerToken: String? = null,
   onRequestTagNew: () -> Unit = {},
 ) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
   var calibrationMessage by remember { mutableStateOf("") }
+  var timeFraction by remember { mutableFloatStateOf(1.0f) }
+  var sonicBusy by remember { mutableStateOf(false) }
+  var roomCounter by remember { mutableIntStateOf(1) }
+  val wfState = wireframeStore?.state?.collectAsState()?.value
+  val brainState = deviceKnowledgeBrain?.state?.collectAsState()?.value
+
+  LaunchedEffect(wireframeStore) {
+    wireframeStore?.setDepthCapability(WireframeStructureEngine.probeDepthHardware(context))
+  }
+
+  val visibleWalls = remember(wfState?.walls, timeFraction) {
+    wireframeStore?.wallsAtTimeFraction(timeFraction).orEmpty()
+  }
+
   HudDeckCard {
-    Text("3D SPATIAL SURVEY MAP", style = SolomonPrimeTokens.SectionHeadingStyle, color = SolomonPrimeTokens.Cyan)
+    Text("3D / 4D WIREFRAME PROPERTY MAP", style = SolomonPrimeTokens.SectionHeadingStyle, color = SolomonPrimeTokens.Cyan)
     Text(
-      "Wi-Fi: $wifiCount  |  BLE: $bleCount  |  BT Peers: ${connectedPeers.size}  |  Anchors: ${savedAnchors.size}/3",
+      "Wi-Fi: $wifiCount  |  BLE: $bleCount  |  Mesh: ${connectedPeers.size}  |  Walls: ${visibleWalls.size}  |  Anchors: ${savedAnchors.size}/3",
       style = SolomonPrimeTokens.TabularReadoutStyle,
       color = SolomonPrimeTokens.TextPrimary,
     )
+    wfState?.depthCapability?.let { cap ->
+      Text(
+        cap.statusLabel,
+        style = mobileCaption2,
+        color = if (cap.hasDepthLidar) SolomonPrimeTokens.StatusMint else SolomonPrimeTokens.SteelBlue,
+      )
+    }
     Spacer(modifier = Modifier.height(6.dp))
     SpatialSurvey3DMapCanvas(
       telemetry = telemetry,
       savedAnchors = savedAnchors,
       connectedPeers = connectedPeers,
+      wireframeWalls = visibleWalls,
+      syncedBrainDevices = brainState?.records.orEmpty(),
+      timeFraction = timeFraction,
+      onTimeFractionChange = { timeFraction = it },
     )
+    if (wireframeStore != null) {
+      Spacer(modifier = Modifier.height(6.dp))
+      FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Surface(
+          modifier = Modifier.clickable(enabled = !sonicBusy) {
+            sonicBusy = true
+            scope.launch {
+              val az = telemetry.azimuthDeg?.toDouble() ?: 0.0
+              val res = WireframeStructureEngine.runSonicEchoWallPing(
+                context = context,
+                originX = 0.0,
+                originY = 0.0,
+                azimuthDeg = az,
+                sourceNode = localActorName,
+              )
+              if (res.ok && res.wall != null) {
+                wireframeStore.addWalls(listOf(res.wall), res.message, connectedPeers.size)
+              } else {
+                wireframeStore.addWalls(emptyList(), res.message, connectedPeers.size)
+              }
+              sonicBusy = false
+            }
+          },
+          shape = SHARP_SHAPE,
+          color = SolomonPrimeTokens.StatusMintSoft,
+          border = BorderStroke(1.dp, SolomonPrimeTokens.StatusMint),
+        ) {
+          Text(
+            if (sonicBusy) "PINGING..." else "SONIC WALL",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            style = mobileCaption2,
+            color = SolomonPrimeTokens.StatusMint,
+          )
+        }
+        Surface(
+          modifier = Modifier.clickable {
+            val az = telemetry.azimuthDeg?.toDouble() ?: 0.0
+            val inferred = WireframeStructureEngine.inferWifiAttenuationWalls(
+              wifiObservations = telemetry.emSpectrum.wifiObservations,
+              originX = 0.0,
+              originY = 0.0,
+              azimuthDeg = az,
+              sourceNode = localActorName,
+            )
+            val msg = if (inferred.isNotEmpty()) {
+              "Mapped ${inferred.size} Wi-Fi λ wall partition(s) from 5GHz/2.4GHz loss."
+            } else {
+              "Need paired 2.4GHz + 5GHz Wi-Fi scans first — tap SCAN WIFI CHANNELS."
+            }
+            wireframeStore.addWalls(inferred, msg, connectedPeers.size)
+          },
+          shape = SHARP_SHAPE,
+          color = SolomonPrimeTokens.Obsidian,
+          border = BorderStroke(1.dp, SolomonPrimeTokens.StatusWarn),
+        ) {
+          Text(
+            "WI-FI λ WALLS",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            style = mobileCaption2,
+            color = SolomonPrimeTokens.StatusWarn,
+          )
+        }
+        Surface(
+          modifier = Modifier.clickable {
+            val idx = roomCounter++
+            val box = WireframeStructureEngine.buildRoomBoxWalls(
+              centerX = (idx - 1) * 5.5,
+              centerY = 0.0,
+              widthMeters = 5.0,
+              depthMeters = 4.2,
+              heightMeters = 2.6,
+              roomLabel = "Zone $idx",
+              zone = if (idx == 1) "House Core" else "Barn / Wing $idx",
+              sourceNode = localActorName,
+            )
+            wireframeStore.addWalls(box, "Added 5.0m x 4.2m wireframe structure (Zone $idx).", connectedPeers.size)
+          },
+          shape = SHARP_SHAPE,
+          color = SolomonPrimeTokens.CyanSoft,
+          border = BorderStroke(1.dp, SolomonPrimeTokens.Cyan),
+        ) {
+          Text(
+            "+ ROOM/BARN",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            style = mobileCaption2,
+            color = SolomonPrimeTokens.Cyan,
+          )
+        }
+        if (deviceKnowledgeBrain != null && (wfState?.walls?.isNotEmpty() == true)) {
+          Surface(
+            modifier = Modifier.clickable {
+              scope.launch {
+                wireframeStore.syncWallsToBrain(deviceKnowledgeBrain, controllerBaseUrl, controllerBearerToken)
+              }
+            },
+            shape = SHARP_SHAPE,
+            color = SolomonPrimeTokens.StatusMintSoft,
+            border = BorderStroke(1.dp, SolomonPrimeTokens.StatusMint),
+          ) {
+            Text(
+              "SYNC WALLS -> BRAIN",
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+              style = mobileCaption2,
+              color = SolomonPrimeTokens.StatusMint,
+            )
+          }
+          Surface(
+            modifier = Modifier.clickable { wireframeStore.clearWalls() },
+            shape = SHARP_SHAPE,
+            color = SolomonPrimeTokens.Obsidian,
+            border = BorderStroke(1.dp, SolomonPrimeTokens.SteelHairline),
+          ) {
+            Text(
+              "CLEAR WALLS",
+              modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+              style = mobileCaption2,
+              color = SolomonPrimeTokens.TextSecondary,
+            )
+          }
+        }
+      }
+      if (!wfState?.lastStatusMessage.isNullOrBlank()) {
+        Text(
+          wfState.lastStatusMessage,
+          style = mobileCaption2,
+          color = SolomonPrimeTokens.Cyan,
+        )
+      }
+    }
     Spacer(modifier = Modifier.height(6.dp))
     Text(
-      "Outer dashed ring shows unlocated Wi-Fi/BLE signals by device type; calibrated 3D coordinates require anchors + RTT or peer camera bearings.",
+      "Outer dashed ring shows unlocated Wi-Fi/BLE signals by device type; calibrated 3D coordinates require anchors + RTT, GPS, sonic echo, or peer bearings.",
       style = mobileCaption2,
       color = SolomonPrimeTokens.StatusWarn,
     )
