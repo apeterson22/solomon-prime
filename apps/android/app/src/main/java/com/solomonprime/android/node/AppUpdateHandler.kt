@@ -52,13 +52,17 @@ internal fun parseAppUpdateRequest(paramsJson: String?, connectedHost: String?):
       throw IllegalArgumentException("invalid 'url' parameter")
     }
   val scheme = uri.scheme?.lowercase(Locale.US).orEmpty()
-  if (scheme != "https") {
+  val host = uri.host?.lowercase(Locale.US) ?: throw IllegalArgumentException("url host required")
+  val allowDebugPrivateHttp =
+    com.solomonprime.android.BuildConfig.ALLOW_LOOPBACK_CLEARTEXT &&
+      scheme == "http" &&
+      (host == "127.0.0.1" || host == "localhost" || com.solomonprime.android.edge.RemoteEndpointValidator.isPrivateLanHost(host))
+  if (scheme != "https" && !allowDebugPrivateHttp) {
     throw IllegalArgumentException("url must use https")
   }
   if (!uri.userInfo.isNullOrBlank()) {
     throw IllegalArgumentException("url must not include credentials")
   }
-  val host = uri.host?.lowercase(Locale.US) ?: throw IllegalArgumentException("url host required")
   val connectedHostNormalized = connectedHost?.trim()?.lowercase(Locale.US).orEmpty()
   if (connectedHostNormalized.isNotEmpty() && host != connectedHostNormalized) {
     throw IllegalArgumentException("url host must match connected gateway host")

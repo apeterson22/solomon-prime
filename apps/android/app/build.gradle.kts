@@ -20,8 +20,8 @@ android {
     applicationId = "com.solomonprime.android"
     minSdk = 24
     targetSdk = 36
-    versionCode = 202612280
-    versionName = "2026.12.28"
+    versionCode = 202612291
+    versionName = "2026.12.29"
     ndk {
       // Support all major ABIs — native libs are tiny (~47 KB per ABI)
       abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
