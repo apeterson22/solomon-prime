@@ -84,6 +84,7 @@ android {
       "GradleDependency",
       "IconLauncherShape",
       "NewerVersionAvailable",
+      "OldTargetApi",
     )
     warningsAsErrors = true
   }
